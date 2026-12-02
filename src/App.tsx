@@ -121,6 +121,22 @@ export function App() {
         <Synth video={camera ? video.current : null} songIndex={phase.song} onBack={() => setPhase({ at: "picker" })} />
       )}
 
+      <a
+        className="insta"
+        href="https://www.instagram.com/washusensasians/"
+        target="_blank"
+        rel="noopener noreferrer"
+        data-hand-target
+        aria-label="Sensasians on Instagram, @washusensasians (opens in a new tab)"
+        title="@washusensasians"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle className="dot" cx="17.2" cy="6.8" r="1.1" />
+        </svg>
+      </a>
+
       {tweaksOn && (
         <TweaksPanel
           gallery={gallery}

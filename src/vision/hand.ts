@@ -55,9 +55,9 @@ export type HandPointer = {
   twoUp: boolean;
   /** ms since this hand came into view */
   age: number;
-  /** a two-finger swipe just happened: +1 up (next), -1 down (previous); consume, then set 0 */
+  /** thumbs up / down: -1 previous song, +1 next song; consume, then set 0 */
   swipe: number;
-  /** two fingers seen recently: swiping, so pinches don't count */
+  /** a thumbs up / down is held */
   swiping: boolean;
 };
 
@@ -87,20 +87,13 @@ export function createHandPointer() {
     present: false, x: 0, y: 0, pointing: false, dwell: 0, pressing: false, pressed: false,
     pressAt: { x: 0, y: 0 }, ready: false, twoUp: false, age: 0, swipe: 0, swiping: false,
   };
-  // Two-finger swipes, measured on the middle of the hand (it blurs far less
-  // than fingertips) from raw camera frames, in palm lengths so distance from
-  // the camera doesn't matter. Two fingers keep swipe mode on for a moment,
-  // so a blurry frame mid-swipe doesn't cancel it.
-  //
-  // One swipe per raise: like lifting a finger off a phone, the fingers have
-  // to curl (or the hand drop out of view) before the next swipe counts, so
-  // bringing the hand back can never read as a swipe the other way.
-  let swipeModeUntil = 0;
-  const swipeBuf: { t: number; y: number }[] = [];
-  let armed = false; // this raise of two fingers can still swipe
-  let canArm = true; // fingers have been down long enough to arm again
-  let downSince: number | null = null;
-  let lastSwipeAt = -1e9;
+  // Thumbs up / thumbs down moves through the list: a fist with the thumb
+  // pointing up or down. It's a still pose, so there's no stroke to undo
+  // (in the air, a swipe and the hand coming back look the same). Hold it
+  // and it repeats.
+  let thumbVotes = 0; // + up, - down
+  let thumbDir = 0;
+  let nextStepAt = 0;
 
   return {
     state,
@@ -109,9 +102,7 @@ export function createHandPointer() {
       if (!hand) {
         if (++lost > 6) {
           Object.assign(state, { present: false, pointing: false, pressing: false, twoUp: false, ready: false, dwell: 0, swiping: false });
-          swipeBuf.length = 0;
-          canArm = true; // hand left the view: that counts as lifting
-          armed = false;
+          thumbVotes = thumbDir = 0;
           pointingVotes = twoVotes = closeVotes = 0;
           target = null;
           fx.reset();
@@ -139,7 +130,10 @@ export function createHandPointer() {
         const blocked = scrolling || speed > 700;
         // three frames in a row closed (~0.1 s), so a brush or a tracker
         // flicker can't click
-        closeVotes = gap < CLOSE && !blocked ? closeVotes + 1 : 0;
+        // a pinch reaches the index toward the thumb; in a fist the curled
+        // index tip sits by the thumb too, and that mustn't click
+        const indexReaching = d(hand[8], hand[0]) > d(hand[6], hand[0]) * 0.95;
+        closeVotes = gap < CLOSE && !blocked && indexReaching ? closeVotes + 1 : 0;
         if (closeVotes >= 3) {
           state.pressing = true;
           state.pressed = true;
@@ -167,34 +161,25 @@ export function createHandPointer() {
       if (twoVotes <= -2) state.twoUp = false;
       if (state.twoUp || twoNow) lastTwoUp = t;
 
-      if (twoNow) {
-        swipeModeUntil = t + 450;
-        downSince = null;
-        if (canArm) {
-          armed = true;
-          canArm = false;
-          swipeBuf.length = 0;
-        }
-      } else {
-        downSince ??= t;
-        // fingers curled for a moment (longer than a blurry frame): ready again
-        if (t - downSince > 250) canArm = true;
+      // thumbs up / down: four fingers curled, thumb out and pointing up or down
+      const curled = !isUp(hand, 6, 8) && !isUp(hand, 10, 12) && !isUp(hand, 14, 16) && !isUp(hand, 18, 20);
+      const tx = hand[4].x - hand[2].x;
+      const ty = hand[4].y - hand[2].y;
+      const tl = Math.hypot(tx, ty) || 1;
+      const thumbOut = d(hand[4], hand[5]) / palm > 0.45;
+      const pose = curled && thumbOut ? (ty / tl < -0.7 ? 1 : ty / tl > 0.7 ? -1 : 0) : 0;
+      thumbVotes = pose === 0 ? 0 : Math.sign(thumbVotes) === pose ? thumbVotes + pose : pose;
+      const held = Math.abs(thumbVotes) >= 3 && state.age > 400 ? Math.sign(thumbVotes) : 0;
+      if (held && held !== thumbDir) {
+        // up the list = previous song
+        state.swipe = held > 0 ? -1 : 1;
+        nextStepAt = t + 750;
+      } else if (held && t >= nextStepAt) {
+        state.swipe = held > 0 ? -1 : 1;
+        nextStepAt = t + 650;
       }
-      state.swiping = t < swipeModeUntil && state.age > 400;
-      if (state.swiping && armed) {
-        const y = hand[9].y / palm; // middle knuckle, in palm lengths
-        swipeBuf.push({ t, y });
-        while (swipeBuf.length > 2 && t - swipeBuf[0].t > 320) swipeBuf.shift();
-        const moved = swipeBuf[0].y - y; // positive = hand moved up
-        const secs = Math.max((t - swipeBuf[0].t) / 1000, 1 / 60);
-        const speed = Math.abs(moved) / secs;
-        if (Math.abs(moved) > 0.5 && speed > 2.2 && t - lastSwipeAt > 300) {
-          state.swipe = Math.sign(moved);
-          lastSwipeAt = t;
-          armed = false; // curl the fingers before the next one
-          swipeBuf.length = 0;
-        }
-      } else swipeBuf.length = 0;
+      thumbDir = held;
+      state.swiping = held !== 0;
       const pointingNow = isUp(hand, 6, 8) && !isUp(hand, 10, 12);
       pointingVotes = Math.max(-2, Math.min(2, pointingVotes + (pointingNow ? 1 : -1)));
       if (pointingVotes >= 2) state.pointing = true;

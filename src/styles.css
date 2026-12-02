@@ -642,6 +642,63 @@ button {
   text-overflow: ellipsis;
 }
 
+/* ---------- Instagram ------------------------------------------------- */
+
+.insta {
+  position: fixed;
+  left: max(var(--edge), env(safe-area-inset-left, 0px));
+  bottom: max(clamp(18px, 3.4vh, 32px), env(safe-area-inset-bottom, 0px));
+  z-index: 6;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--veil-strong);
+  color: var(--white);
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.app:not([data-camera], [data-standin]) .insta {
+  background: var(--ink);
+  color: var(--sheet);
+}
+
+.insta svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+}
+
+.insta .dot {
+  fill: currentColor;
+  stroke: none;
+}
+
+.insta[data-hover] {
+  background: var(--sheet);
+  color: var(--ink);
+  transform: scale(1.08);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .insta:hover {
+    background: var(--sheet);
+    color: var(--ink);
+  }
+}
+
+.sens-bubble {
+  position: fixed;
+  z-index: 80;
+  border-radius: 50%;
+  object-fit: cover;
+  pointer-events: none;
+  box-shadow: 0 4px 14px rgba(20, 17, 24, 0.3);
+}
+
 /* ---------- previous / next (pinch them, or click) ---------------------- */
 
 .song-nav {
@@ -658,9 +715,9 @@ button {
   transform: translateY(-50%);
 }
 
-/* under the sidebar in the stacks view */
+/* under the sidebar in the stacks view, after the Instagram button */
 .song-nav--stacks {
-  left: var(--edge);
+  left: calc(var(--edge) + 60px);
   bottom: clamp(18px, 3.4vh, 32px);
   grid-auto-flow: column;
 }
@@ -1634,7 +1691,7 @@ button {
     top: calc(50vh - 150px);
   }
   .hint {
-    left: var(--edge);
+    left: calc(var(--edge) + 58px);
     transform: none;
     width: max-content;
     padding: 9px 16px;

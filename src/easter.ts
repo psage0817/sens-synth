@@ -1,45 +1,124 @@
 import type { TrackedHand } from "./vision/tracker";
 
-// Easter egg: make a heart with both hands (index fingertips touching at the
-// top, thumb tips touching at the bottom) and Sens pandas burst up from the
-// bottom of the screen.
+// Easter eggs.
+//  - Two-hand heart (index tips touching above, thumb tips touching below):
+//    Sens pandas rain down and stay while you hold it; break it and they go.
+//  - Finger heart (thumb crossed over a bent index): little Sens bubbles
+//    float up from the top of it while you hold it.
 
 const d = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export function heartWatcher(holdMs = 450, cooldownMs = 4000) {
-  let since = 0;
-  let quietUntil = 0;
-  return (hands: TrackedHand[], t: number): boolean => {
-    if (hands.length !== 2 || t < quietUntil) {
-      since = 0;
-      return false;
+function isHeart(hands: TrackedHand[]) {
+  if (hands.length !== 2) return false;
+  const [a, b] = hands.map((h) => h.pts);
+  const palm = (d(a[0], a[9]) + d(b[0], b[9])) / 2 || 1;
+  const indexTips = d(a[8], b[8]) / palm;
+  const thumbTips = d(a[4], b[4]) / palm;
+  // the heart's top (index tips) sits well above its point (thumb tips)
+  const tall = ((a[4].y + b[4].y) / 2 - (a[8].y + b[8].y) / 2) / palm;
+  return indexTips < 0.45 && thumbTips < 0.45 && tall > 0.5;
+}
+
+/**
+ * Watches for the two-hand heart. Returns "start" once it has been held for
+ * a moment, "end" once it has been broken for a moment, otherwise null.
+ */
+export function heartWatcher(holdMs = 450, breakMs = 500) {
+  let seenSince = 0;
+  let goneSince = 0;
+  let on = false;
+  return (hands: TrackedHand[], t: number): "start" | "end" | null => {
+    const heart = isHeart(hands);
+    if (heart) {
+      goneSince = 0;
+      seenSince ||= t;
+      if (!on && t - seenSince >= holdMs) {
+        on = true;
+        return "start";
+      }
+    } else {
+      seenSince = 0;
+      goneSince ||= t;
+      if (on && t - goneSince >= breakMs) {
+        on = false;
+        return "end";
+      }
     }
-    const [a, b] = hands.map((h) => h.pts);
-    const palm = (d(a[0], a[9]) + d(b[0], b[9])) / 2 || 1;
-    const indexTips = d(a[8], b[8]) / palm;
-    const thumbTips = d(a[4], b[4]) / palm;
-    // the heart's top (index tips) sits well above its point (thumb tips)
-    const tall = ((a[4].y + b[4].y) / 2 - (a[8].y + b[8].y) / 2) / palm;
-    const heart = indexTips < 0.45 && thumbTips < 0.45 && tall > 0.5;
-    if (!heart) {
-      since = 0;
-      return false;
-    }
-    if (!since) since = t;
-    if (t - since >= holdMs) {
-      since = 0;
-      quietUntil = t + cooldownMs;
-      return true;
-    }
-    return false;
+    return null;
   };
 }
 
 /**
- * Sens logos rain down from the top, bounce off the sides, the floor and
- * each other, roll to a stop, then fade. Plain physics on a few dozen discs.
+ * The finger heart: thumb tip crossed over the bent index finger, the other
+ * three fingers curled. Returns where the top of the heart is, or null.
+ * Thumb and index tips stay apart, so it never reads as a pinch.
  */
-export function rainPandas() {
+export function fingerHeartAt(h: { x: number; y: number }[]): { x: number; y: number } | null {
+  const palm = d(h[0], h[9]) || 1;
+  const folded = (pip: number, tip: number) => d(h[tip], h[0]) < d(h[pip], h[0]);
+  if (!folded(10, 12) || !folded(14, 16) || !folded(18, 20)) return null;
+  // index bent but reaching forward, not curled into the palm (that's a fist)
+  if (d(h[8], h[0]) < d(h[6], h[0]) * 0.95) return null;
+  const crossing = Math.min(d(h[4], h[6]), d(h[4], h[7])) / palm;
+  const tips = d(h[4], h[8]) / palm;
+  if (crossing > 0.32 || tips < 0.22) return null;
+  // the top of the heart: just above where thumb and index cross
+  const cx = (h[4].x + h[7].x) / 2;
+  const cy = Math.min(h[4].y, h[7].y, h[8].y);
+  return { x: cx, y: cy - palm * 0.25 };
+}
+
+/** Watches one hand for a held finger heart and floats a bubble every so often. */
+export function fingerHeartWatcher(holdMs = 300, everyMs = 700) {
+  let since = 0;
+  let lastAt = 0;
+  return (hands: TrackedHand[], t: number) => {
+    let at: { x: number; y: number } | null = null;
+    for (const h of hands) at ??= fingerHeartAt(h.pts);
+    if (!at) {
+      since = 0;
+      return;
+    }
+    since ||= t;
+    if (t - since >= holdMs && t - lastAt >= everyMs) {
+      lastAt = t;
+      floatBubble(at.x, at.y);
+    }
+  };
+}
+
+/** One Sens bubble that pops in and floats up from a point, then fades. */
+export function floatBubble(x: number, y: number) {
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const el = document.createElement("img");
+  el.src = `${import.meta.env.BASE_URL}brand/panda.jpg`;
+  el.alt = "";
+  el.className = "sens-bubble";
+  const size = 52 + Math.random() * 16;
+  el.style.width = el.style.height = `${size}px`;
+  el.style.left = `${x - size / 2}px`;
+  el.style.top = `${y - size / 2}px`;
+  document.body.appendChild(el);
+  const drift = (Math.random() - 0.5) * 50;
+  el.animate(
+    reduced
+      ? [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }]
+      : [
+          { transform: "translate(0, 0) scale(0.2)", opacity: 0 },
+          { transform: "translate(0, -14px) scale(1.08)", opacity: 1, offset: 0.18 },
+          { transform: `translate(${drift * 0.6}px, -90px) scale(1)`, opacity: 1, offset: 0.6 },
+          { transform: `translate(${drift}px, -170px) scale(0.92)`, opacity: 0 },
+        ],
+    { duration: reduced ? 1200 : 2200, easing: "cubic-bezier(0.22, 0.8, 0.3, 1)", fill: "forwards" },
+  ).finished.then(() => el.remove());
+}
+
+/**
+ * Sens logos rain down from the top, bounce off the sides, the floor and
+ * each other and roll to a stop. They stay until stop() is called, then
+ * fade. Plain physics on a few dozen discs.
+ */
+export function rainPandas(): { stop(): void } {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const layer = document.createElement("div");
   layer.className = "panda-burst";
@@ -50,7 +129,8 @@ export function rainPandas() {
   const H = innerHeight;
   const n = reduced ? 12 : Math.round(Math.min(34, 16 + W / 90));
   const GRAVITY = reduced ? 0 : 450; // px/s², gentle so the fall reads (~2 s top to bottom)
-  const LIFE = reduced ? 4.5 : 7; // seconds before fading out
+  // they stay until stop() (the heart is broken); a minute at most
+  let stopAt = 60;
   type Disc = { el: HTMLImageElement; x: number; y: number; vx: number; vy: number; r: number; a: number; born: number };
   const discs: Disc[] = [];
   for (let i = 0; i < n; i++) {
@@ -125,7 +205,7 @@ export function rainPandas() {
           }
         }
     }
-    const fade = t > LIFE ? Math.max(0, 1 - (t - LIFE) / 0.9) : 1;
+    const fade = t > stopAt ? Math.max(0, 1 - (t - stopAt) / 0.9) : 1;
     for (const d of discs) {
       if (t < d.born) continue;
       d.el.style.opacity = String(Math.min(1, (t - d.born) / 0.25) * fade);
@@ -135,4 +215,9 @@ export function rainPandas() {
     else layer.remove();
   };
   requestAnimationFrame(step);
+  return {
+    stop() {
+      stopAt = Math.min(stopAt, t);
+    },
+  };
 }

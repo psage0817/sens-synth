@@ -8,7 +8,7 @@ import { isMuted, playChord, setMuted, tick, unlockAudio } from "../audio";
 import { readLetter, readQuality, readTilt, steady } from "../vision/signs";
 import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
-import { rainPandas, heartWatcher } from "../easter";
+import { fingerHeartWatcher, heartWatcher, rainPandas } from "../easter";
 
 type Props = {
   video: HTMLVideoElement | null;
@@ -143,6 +143,12 @@ export function Synth({ video, songIndex, onBack }: Props) {
     const heldA = { v: null as Accidental | null, t: 0 };
     let lastHands = 0;
     const heart = heartWatcher();
+    const fingerHeart = fingerHeartWatcher();
+    let rain: { stop(): void } | null = null;
+    const onHeart = (e: "start" | "end" | null) => {
+      if (e === "start") rain ??= rainPandas();
+      if (e === "end") (rain?.stop(), (rain = null));
+    };
     let hovered: Element | null = null;
 
     const place = (el: HTMLDivElement | null, pts: { x: number; y: number }[] | undefined, text: string) => {
@@ -196,7 +202,8 @@ export function Synth({ video, songIndex, onBack }: Props) {
         const q = keep(heldQ, rq === undefined ? heldQ.v : sQ(rq));
         if (R) tilt = readTilt(R.pts, tilt);
         const a = keep(heldA, R ? tilt : null);
-        if (heart(f.hands, t)) rainPandas();
+        onHeart(heart(f.hands, t));
+        fingerHeart(f.hands, t);
         if (l !== shown.l) setHandLetter(l);
         if (q !== shown.q) setHandQuality(q);
         if (a !== shown.a) setHandAcc(a);
@@ -228,6 +235,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
     raf = requestAnimationFrame(loop);
     return () => {
       stop();
+      rain?.stop();
       cancelAnimationFrame(raf);
     };
   }, [video]);

@@ -6,7 +6,7 @@ import { ListGallery, LIST_ITEM_H } from "../components/ListGallery";
 import { Overlay, type OverlayHandle } from "../components/Overlay";
 import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
-import { rainPandas, heartWatcher } from "../easter";
+import { fingerHeartWatcher, heartWatcher, rainPandas } from "../easter";
 import { subscribe, tweaks } from "../tweaks";
 
 export type GalleryKind = "stacks" | "list";
@@ -146,13 +146,22 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     addEventListener("pointercancel", up);
 
     const heart = heartWatcher();
+    const fingerHeart = fingerHeartWatcher();
+    let rain: { stop(): void } | null = null;
+    const onHeart = (e: "start" | "end" | null) => {
+      if (e === "start") rain ??= rainPandas();
+      if (e === "end") (rain?.stop(), (rain = null));
+    };
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min((now - last) / 1000, 0.25);
       last = now;
       const frame: Frame | null = latest;
-      if (frame && frame !== consumed && heart(frame.hands, frame.t)) rainPandas();
+      if (frame && frame !== consumed) {
+        onHeart(heart(frame.hands, frame.t));
+        fingerHeart(frame.hands, frame.t);
+      }
       if (frame !== consumed || !frame) pointer.frame(frame?.hand ?? null, frame?.t ?? now);
       consumed = frame;
       const ptr = pointer.tick(dt);
@@ -197,6 +206,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     raf = requestAnimationFrame(loop);
     return () => {
       stop();
+      rain?.stop();
       cancelAnimationFrame(raf);
       removeEventListener("pointerdown", down);
       removeEventListener("pointermove", move);
@@ -211,7 +221,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
   const [hintLong, hintShort] = !video
     ? ["Drag, scroll or use the arrow keys to browse · Click a song to pick it", "Drag to browse, tap to pick"]
     : handSeen
-      ? ["Pinch a song to pick it · Swipe two fingers to move, curl them to swipe again", "Pinch to pick · swipe two fingers, curl, repeat"]
+      ? ["Pinch a song to pick it · Thumbs up or down to move (hold to keep going)", "Pinch to pick · thumbs up or down to move"]
       : ["Raise a hand and point to browse", "Raise a hand to browse"];
 
   return (
