@@ -890,6 +890,12 @@ button {
   stroke: transparent;
 }
 
+/* the step to try next: its circle lights up */
+.tutorial__steps li[data-next] .tutorial__check circle {
+  stroke: var(--sheet);
+  stroke-dasharray: 3 3.3;
+}
+
 [data-done] > .tutorial__check circle {
   fill: var(--sheet);
   stroke: var(--sheet);

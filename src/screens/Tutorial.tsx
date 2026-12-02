@@ -16,6 +16,14 @@ const STEPS = [
   { hand: "I", title: "Pinky up or down", body: "Pinky up moves up the list, pinky down moves down. Hold it to keep going, or pinch the arrows." },
 ];
 
+/** What to try next. The pinky step is the one people miss: it isn't a pinch. */
+function status(done: boolean[]) {
+  if (!done[0]) return "Got your hand. Move it around to move the ring.";
+  if (!done[1]) return "Now pinch: touch your thumb and index finger together.";
+  if (!done[2]) return "Last one: curl your fingers and point your pinky up or down.";
+  return "All done! Move the ring onto the button and pinch to start.";
+}
+
 /**
  * Shown once the camera is on: how to get around with your hands. You
  * continue by pinching the button, so everyone tries the click once.
@@ -90,7 +98,7 @@ export function Tutorial({ video, onDone }: Props) {
         <p className="tutorial__lede">Pinch the button below to start.</p>
         <ol className="tutorial__steps">
           {STEPS.map((s, i) => (
-            <li key={s.title} data-done={done[i] || undefined}>
+            <li key={s.title} data-done={done[i] || undefined} data-next={i === done.indexOf(false) || undefined}>
               <span className="glyph tutorial__glyph" aria-hidden="true">
                 <img src={src(s.hand)} alt="" draggable={false} />
               </span>
@@ -111,7 +119,11 @@ export function Tutorial({ video, onDone }: Props) {
           Pinch here to start
         </button>
         <p className="tutorial__status" aria-live="polite">
-          {video ? (handSeen ? "Got your hand. Move the ring onto the button and pinch." : "Raise a hand so the camera can see it.") : "No camera: click the button to continue."}
+          {!video
+            ? "No camera: click the button to continue."
+            : !handSeen
+              ? "Raise a hand so the camera can see it."
+              : status(done)}
         </p>
       </div>
       <Overlay ref={overlay} />
