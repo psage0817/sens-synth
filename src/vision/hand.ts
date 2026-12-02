@@ -1,10 +1,9 @@
 import type { Pt } from "./tracker";
 
-// Hand-as-pointer for the camera: the index fingertip is the cursor.
-// Pointing (index up, other fingers down) scrolls; tapping the fingertip
-// toward the screen, like pressing a button, presses what it points at. Camera frames arrive at 15–30 fps, so the cursor
-// is filtered on each frame and then eased toward that on every screen
-// refresh to move smoothly.
+// Hand-as-pointer for the camera: the cursor sits between the thumb tip and
+// the index tip, pinching them together clicks, and pinky up / down moves
+// through lists. Camera frames arrive at 15–30 fps, so the cursor is filtered
+// on each frame and then eased toward that on every screen refresh.
 
 /** One Euro filter: smooth when slow, responsive when fast. */
 class OneEuro {
@@ -69,7 +68,8 @@ const isUp = (h: Pt[], pip: number, tip: number) => d(h[tip], h[0]) > d(h[pip], 
 // see (unlike moving toward the screen), and the point between them barely
 // moves as they close, so the click lands where you aimed.
 const CLOSE = 0.23; // thumb–index gap / palm length that counts as touching
-const OPEN = 0.42; // gap they must open past before the next click
+const OPEN = 0.31; // gap they must open past before the next click: a relaxed hand, not a wide one
+const PIN_MS = 220; // the cursor holds still this long after a click, then follows the hand again
 const START = 0.55; // the ring starts filling below this gap
 
 export function createHandPointer() {
@@ -82,6 +82,7 @@ export function createHandPointer() {
   let closeVotes = 0;
   let lastPinkyAt = -1e9;
   let seenAt = 0;
+  let pressedAt = 0;
   const history: { t: number; x: number; y: number }[] = [];
   const state: HandPointer = {
     present: false, x: 0, y: 0, pointing: false, dwell: 0, pressing: false, pressed: false,
@@ -141,6 +142,7 @@ export function createHandPointer() {
         if (closeVotes >= 3) {
           state.pressing = true;
           state.pressed = true;
+          pressedAt = t;
           // where the cursor was just before the fingers met
           const before = history.find((h) => t - h.t <= 120) ?? history[0];
           state.pressAt = { x: before.x, y: before.y };
@@ -150,7 +152,9 @@ export function createHandPointer() {
         closeVotes = 0;
       }
 
-      target = state.pressing ? state.pressAt : raw;
+      // Hold the cursor on the click point only for a moment, so the click
+      // lands where you aimed but the ring never gets stuck there.
+      target = state.pressing && t - pressedAt < PIN_MS ? state.pressAt : raw;
       if (!state.present) {
         seenAt = t;
         state.x = target.x;
