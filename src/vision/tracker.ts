@@ -22,12 +22,15 @@ export type Frame = {
   t: number;
 };
 
+// Served from public/, under whatever base path the site is hosted at.
+const BASE = import.meta.env.BASE_URL;
+
 let handModel: HandLandmarker | null = null;
 let faceModel: FaceLandmarker | null = null;
 
 export async function loadModels(): Promise<void> {
   if (handModel && faceModel) return;
-  const files = await FilesetResolver.forVisionTasks("/mediapipe/wasm");
+  const files = await FilesetResolver.forVisionTasks(`${BASE}mediapipe/wasm`);
   const make = async <T,>(fn: (d: "GPU" | "CPU") => Promise<T>) => {
     try {
       return await fn("GPU");
@@ -38,7 +41,7 @@ export async function loadModels(): Promise<void> {
   [handModel, faceModel] = await Promise.all([
     make((delegate) =>
       HandLandmarker.createFromOptions(files, {
-        baseOptions: { modelAssetPath: "/models/hand_landmarker.task", delegate },
+        baseOptions: { modelAssetPath: `${BASE}models/hand_landmarker.task`, delegate },
         runningMode: "VIDEO",
         numHands: 2,
         minHandDetectionConfidence: 0.6,
@@ -47,7 +50,7 @@ export async function loadModels(): Promise<void> {
     ),
     make((delegate) =>
       FaceLandmarker.createFromOptions(files, {
-        baseOptions: { modelAssetPath: "/models/face_landmarker.task", delegate },
+        baseOptions: { modelAssetPath: `${BASE}models/face_landmarker.task`, delegate },
         runningMode: "VIDEO",
         numFaces: 1,
       }),
