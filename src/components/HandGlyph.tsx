@@ -1,180 +1,197 @@
 import type { Accidental, Letter, Quality } from "../music";
 
-// Line drawings of each handshape on a 64×64 grid, palm toward the viewer.
-// Shapes are closed outlines; a shape drawn later is filled with the tile
-// colour (--glyph-bg) so it sits in front of what it overlaps, like a thumb
-// crossing curled fingers.
+// Minimal line drawings of each handshape: slim separate fingers, a palm that
+// runs into two long wrist lines, open strokes rather than boxes. Drawn on a
+// 64×72 grid. Shapes marked .fill are painted with the tile colour so they
+// sit in front of what they overlap (a thumb across curled fingers).
 
-type Finger = "up" | "fold" | "hook";
+const BASE = 31; // where the fingers leave the palm
+const X = [23.6, 28.2, 32.8, 37.2, 41]; // finger edges: index | middle | ring | pinky
+const TOP = [10, 6.5, 9, 15];
 
-// index, middle, ring, pinky: left edge, right edge, fingertip height
-const F = [
-  { a: 19, b: 26.5, top: 9 },
-  { a: 26.5, b: 34, top: 6 },
-  { a: 34, b: 41.5, top: 9 },
-  { a: 41.5, b: 48, top: 15 },
-];
-
-const BASE = 33; // where fingers meet the palm
-
-/** A straight finger, optionally leaning (degrees) from its base. */
-function up(i: number, lean = 0) {
-  const { a, b, top } = F[i];
-  const r = (b - a) / 2;
-  const d = `M${a} ${BASE + 2} V${top + r} A${r} ${r} 0 0 1 ${b} ${top + r} V${BASE + 2}`;
-  const knuckle = `M${a + 1.6} ${top + (BASE - top) * 0.55} H${b - 1.6}`;
+/** One straight finger as an open outline, optionally leaning from its base. */
+function finger(i: number, lean = 0, length = 1) {
+  const a = X[i];
+  const b = X[i + 1];
+  const r = (b - a) / 2 - 0.15;
+  const top = BASE - (BASE - TOP[i]) * length;
+  const crease = top + (BASE - top) * 0.5;
   return (
-    <g transform={lean ? `rotate(${lean} ${(a + b) / 2} ${BASE + 2})` : undefined}>
-      <path className="fill" d={`${d} Z`} stroke="none" />
-      <path d={d} />
-      <path d={knuckle} className="thin" />
+    <g key={`f${i}`} transform={lean ? `rotate(${lean} ${(a + b) / 2} ${BASE})` : undefined}>
+      <path className="fill" stroke="none" d={`M${a} ${BASE + 1} V${top + r} A${r} ${r} 0 0 1 ${b} ${top + r} V${BASE + 1} Z`} />
+      <path d={`M${a} ${BASE} V${top + r} A${r} ${r} 0 0 1 ${b} ${top + r} V${BASE}`} />
+      <path className="thin" d={`M${a + 1.1} ${crease} H${b - 1.1}`} />
     </g>
   );
 }
 
-/** A finger curled into the palm, seen from the front: a rounded knuckle block. */
-function fold(i: number, low = 0) {
-  const { a, b } = F[i];
-  const y0 = 23 + low;
-  return <rect className="fill" x={a} y={y0} width={b - a} height={15 - low * 0.4} rx={3.6} />;
-}
-
-/** E-style curl: fingertips folded down over the thumb. */
-function hook(i: number) {
-  const { a, b } = F[i];
+/** A finger curled into the palm, seen from the front: knuckle on top, fingertip tucked below. */
+function curled(i: number, depth = 0) {
+  const a = X[i];
+  const b = X[i + 1];
+  const m = (a + b) / 2;
+  const y = 29 + depth;
   return (
-    <g>
-      <rect className="fill" x={a} y={24} width={b - a} height={17} rx={3.6} />
-      <path className="thin" d={`M${a + 1.4} 33 H${b - 1.4}`} />
+    <g key={`c${i}`}>
+      <path d={`M${a} ${y + 2.4} C${a} ${y - 3.4} ${b} ${y - 3.4} ${b} ${y + 2.4}`} />
+      <path className="thin" d={`M${a + 1} ${y + 9} Q${m} ${y + 7.4} ${b - 1} ${y + 9}`} />
     </g>
   );
 }
 
-const PALM = (
+// Sides of the palm and the wrist: the heel curves in, then two long wrist
+// lines run off the bottom.
+const PALM_RIGHT = <path d="M41 31 C41.4 38 41.6 44 40.6 49.4 L41.8 72" />;
+const PALM_LEFT = <path d="M23.6 31 C23 38 22.8 44.6 24.4 49.6 L23.4 72" />;
+const PALM_FILL = <path className="fill" stroke="none" d="M23.6 30 C23 38 22.8 44.6 24.4 49.6 L23.4 72 H41.8 L40.6 49.4 C41.6 44 41.4 38 41 30 Z" />;
+
+/** Thumb folded across the front of the palm (fists and the number shapes). */
+const THUMB_ACROSS = (
   <>
-    <path className="fill" d="M19 30 V47 C19 52 21 54.5 24 55.5 H43 C46 54.5 48 52 48 47 V30 Z" />
-    <rect className="fill" x={22.5} y={55.5} width={22} height={6} rx={1.5} />
+    <path className="fill" d="M23.4 47 C25.6 42.4 29.4 39.4 34.4 38.6 C36.8 38.2 37.6 41.2 35.6 42.2 C32.6 43.6 30.2 45.6 28.8 48.6" />
+    <path className="thin" d="M31.4 40 C31.8 41.4 31.8 42.6 31.4 43.8" />
   </>
 );
 
-function Hand({ fingers, thumb, lean = [0, 0, 0, 0] }: { fingers: Finger[]; thumb?: JSX.Element; lean?: number[] }) {
+/** Fist: four curled fingers with a thumb in front. */
+function fist(thumb: JSX.Element) {
   return (
     <>
-      {PALM}
-      {fingers.map((s, i) => (
-        <g key={i}>{s === "up" ? up(i, lean[i]) : s === "fold" ? fold(i) : hook(i)}</g>
-      ))}
+      {PALM_FILL}
+      {[0, 1, 2, 3].map((i) => curled(i))}
+      {PALM_RIGHT}
+      {PALM_LEFT}
       {thumb}
     </>
   );
 }
 
-// Thumb shapes
-const THUMB_ACROSS = (
-  // folded across the palm in front of curled fingers (fist, B, counts)
-  <path className="fill" d="M19.5 39 C24 38 31 38.4 37.6 39.6 C40.6 40.2 40.8 44.6 37.6 45.2 C31 46.2 24 46.6 19.5 47 Z" />
-);
-const THUMB_SIDE = (
-  // A: straight up alongside the index
-  <path className="fill" d="M19.5 47 C15 45.6 13.2 41 13.2 36 V25.5 A3.6 3.6 0 0 1 20.4 25.5 V38 Z" />
-);
-const THUMB_OUT = (
-  // open hand: thumb spread out to the side
-  <path className="fill" d="M19.5 47.5 C15.5 45 12 41.5 8.6 36 C6.8 33 9.8 30.2 12.4 32.4 C15 34.8 17.6 37.8 19.5 39 Z" />
-);
-const THUMB_UNDER = (
-  // E: tucked across under the curled fingertips
-  <path className="fill" d="M19.5 40 C25 40 33 40.4 40.6 41.2 C43.6 41.6 43.6 46 40.6 46.2 C33 46.8 25 47 19.5 47.4 Z" />
-);
+/** fingers[i]: lean in degrees for a raised finger, or null when curled. */
+function hand(fingers: (number | null)[], thumb: JSX.Element) {
+  return (
+    <>
+      {PALM_FILL}
+      {fingers.map((lean, i) => (lean === null ? curled(i) : null))}
+      {fingers.map((lean, i) => (lean === null ? null : finger(i, lean)))}
+      {PALM_RIGHT}
+      {PALM_LEFT}
+      {thumb}
+    </>
+  );
+}
 
 const LETTERS: Record<Letter, JSX.Element> = {
-  A: <Hand fingers={["fold", "fold", "fold", "fold"]} thumb={THUMB_SIDE} />,
-  B: <Hand fingers={["up", "up", "up", "up"]} thumb={THUMB_ACROSS} />,
-  // C: the whole hand curved into a C, seen from the side
+  // A: fist, thumb straight up against the side of the index
+  A: fist(
+    <>
+      <path className="fill" d="M24.4 49.6 C21.4 46 19.8 40.6 19.8 34.6 L20 27.8 C20.2 24.4 24.4 24.2 24.8 27.6 L25.2 36" />
+      <path className="thin" d="M20.2 33.4 C21.6 34 23.2 34 24.6 33.4" />
+    </>,
+  ),
+  // B: fingers straight up together, thumb folded across the palm
+  B: hand(
+    [0, 0, 0, 0],
+    <>
+      <path className="fill" d="M23.6 45.6 C26.2 41.8 30.2 39.4 35 39.2 C37.2 39.2 37.4 42 35.4 42.6 C32.4 43.4 29.8 45.2 28.2 48" />
+      <path className="thin" d="M31.6 40.2 C31.9 41.4 31.9 42.6 31.6 43.6" />
+    </>,
+  ),
+  // C: the whole hand curved into a C, seen from the thumb side
   C: (
     <>
-      <path
-        className="fill"
-        d="M22 61 V40 C20 24 28 11 41 10 C47 9.6 52 12 53.6 15.6 C55 18.6 52.6 21.6 49.4 20.8 C46.6 20 43.6 19.4 40.6 19.8 C33.6 20.8 30.4 26.6 31.4 33.6 C31.8 36.4 33 38.6 35 39.8 C38 41.4 42.6 41 46.6 39.6 C49.8 38.6 52.4 41.6 50.6 44.4 C48 48.6 41.6 51 35.8 50.4 C33.4 52.6 33 56.6 33.6 61 Z"
-      />
-      <path className="thin" d="M30.4 17.8 C34 14.8 38.6 13.8 43 14.2 M28.6 22.8 C31.6 19.4 35.4 17.8 39.4 17.6" />
+      <path d="M24 72 L24.6 50 C20.6 45 19.6 37 21.6 29.4 C24.4 19 33.4 13 42.4 14.4 C45 14.8 45.4 18.4 42.8 18.8 C36.2 19.6 30.6 23.6 29 30" />
+      <path className="thin" d="M24.4 24.6 C28.2 18.8 34 15.8 40.4 15.6 M22.4 30 C25 22.6 31.4 18.2 38.4 17.4" />
+      <path d="M29 30 C28.4 34.6 30.4 38.2 34.4 39.2 C37.8 40 40.4 39.6 42.4 38.6 C44.6 37.6 46.2 40.6 44.2 42 C40.8 44.6 35.6 45.6 31.6 45.2 C30.2 47.4 30.2 50 30.8 52 L31.6 72" />
+      <path className="thin" d="M36.4 41.6 C36.8 42.6 36.8 43.6 36.4 44.6" />
     </>
   ),
-  // D: index up; the other fingertips curl round to meet the thumb
+  // D: index up; the other fingertips curl round to touch the thumb tip
   D: (
     <>
-      {PALM}
-      {up(0)}
-      <path className="fill" d="M26.5 28 C31 24.6 44 24 47.6 29.6 C50.6 34.6 47.6 41.4 41 42.6 C34 43.8 27.4 41.6 26.5 37 Z" />
-      <path className="thin" d="M34 26 V33.6 M41.4 26.4 V33.2" />
-      <path className="fill" d="M19.5 46.6 C18.6 41.6 21 37.6 26 36.2 C29.6 35.2 33.6 36.4 34.6 38.8 C35.6 41.4 33.6 43.4 30.6 43 C26.6 42.6 23.4 44.4 22.4 47.4 Z" />
+      {PALM_FILL}
+      {finger(0)}
+      <path d="M28.2 31 C28.4 27.6 41.2 27.4 41 33 C40.8 38 37.6 41.2 33 41.4 C30.4 41.6 28.8 40.6 28.2 39.4" />
+      <path className="thin" d="M32.8 28.8 V33 M37.2 29.4 V33.4" />
+      <path className="fill" d="M23.6 46 C25 41.6 27.6 38.6 31.2 38 C33.6 37.6 34.8 40 33.2 41.6 C31.4 43.4 29.6 45.4 28.6 48.4" />
+      {PALM_RIGHT}
+      {PALM_LEFT}
     </>
   ),
-  E: <Hand fingers={["hook", "hook", "hook", "hook"]} thumb={THUMB_UNDER} />,
-  // F: index and thumb touch in a circle; the other three stand up
+  // E: fingertips folded down to rest on the thumb, which lies across the palm
+  E: (
+    <>
+      {PALM_FILL}
+      {[0, 1, 2, 3].map((i) => curled(i, 2))}
+      <path className="fill" d="M23.4 44.6 C28.6 42.8 34.6 42.6 39.4 43.4 C41.8 43.8 41.6 47 39.2 47.2 C34 47.6 28.8 48 24 49.4" />
+      {PALM_RIGHT}
+      {PALM_LEFT}
+    </>
+  ),
+  // F: index and thumb pinch into a circle; middle, ring and pinky stand up
   F: (
     <>
-      {PALM}
-      {up(1)}
-      {up(2)}
-      {up(3)}
-      <path
-        className="fill"
-        d="M19.6 46 C13.6 44.6 11.2 38.6 12.6 33 C14 27.4 19.6 23.6 24.6 25.4 C29.4 27.2 29.4 33.4 26 35.4 C23.6 36.8 20.6 36 19.6 34 Z"
-      />
-      <circle className="thin" cx={20.2} cy={30.8} r={3} />
+      {PALM_FILL}
+      {finger(1, 2)}
+      {finger(2, 4)}
+      {finger(3, 7)}
+      <path className="fill" d="M23.8 46 C20.2 43.4 19 38 20.6 33.4 C22.2 28.6 27.4 26.4 29.4 29.8 C30.8 32.2 29.4 35.6 26.6 36.2 C25 36.6 23.8 35.8 23.4 34.6" />
+      <circle className="thin" cx={25.6} cy={32.4} r={2.4} />
+      {PALM_RIGHT}
+      {PALM_LEFT}
     </>
   ),
-  // G: hand turned sideways; index points across with the thumb parallel above
+  // G: hand turned sideways; index points across, thumb parallel above it
   G: (
     <>
-      <rect className="fill" x={4} y={26} width={8} height={20} rx={1.5} />
-      <path className="fill" d="M12 25 H34 C38 25 40 27.6 40 31 V40 C40 44.4 37 47 33 47 H12 Z" />
-      <path className="thin" d="M40 36 H33.6 M40 41.6 H32.6" />
-      <path className="fill" d="M33 27.6 H56.6 A3.6 3.6 0 0 1 56.6 34.8 H33 Z" />
-      <path className="fill" d="M24 25.4 C24 21.6 26.4 19.6 30 19.6 H47.4 A3.2 3.2 0 0 1 47.4 26 H31 C28 26 26 26.8 24 28.6 Z" />
+      <path d="M4 33.6 H17 C19 31.6 21.6 30.4 24.6 30.4 H47.6 C50.2 30.4 50.2 34.6 47.6 34.6 H32" />
+      <path d="M22.6 30.6 C24 27.8 26.8 26.4 29.6 26.4 H40.6 C43 26.4 43 30 40.6 30.2" />
+      <path d="M32 34.6 C33.8 35.4 34 38.4 32 38.8 H29.6 C31.4 39.6 31.4 42.6 29.4 43 H26.8 C28.4 43.8 28.2 46.6 26.2 46.8 C23 47.2 20.2 47.4 17.4 46.8 H4" />
+      <path className="thin" d="M27.2 34.8 H32 M25 39 H29.6 M23 43.2 H27" />
     </>
   ),
 };
 
 const QUALITIES: Record<Quality, JSX.Element> = {
-  maj: <Hand fingers={["fold", "fold", "fold", "fold"]} thumb={THUMB_ACROSS} />,
-  m: <Hand fingers={["up", "fold", "fold", "fold"]} thumb={THUMB_ACROSS} />,
-  "7": <Hand fingers={["up", "up", "fold", "fold"]} thumb={THUMB_ACROSS} lean={[-7, 7, 0, 0]} />,
-  maj7: <Hand fingers={["up", "up", "up", "fold"]} thumb={THUMB_ACROSS} lean={[-8, 0, 8, 0]} />,
-  sus4: <Hand fingers={["up", "up", "up", "up"]} thumb={THUMB_OUT} lean={[-6, -2, 3, 9]} />,
+  maj: fist(THUMB_ACROSS),
+  m: hand([0, null, null, null], THUMB_ACROSS),
+  "7": hand([-7, 7, null, null], THUMB_ACROSS),
+  maj7: hand([-9, 0, 9, null], THUMB_ACROSS),
+  sus4: hand(
+    [-9, -3, 3, 10],
+    <path className="fill" d="M23.4 47.8 C20 45.6 16.4 41.8 13.2 36.4 C11.6 33.6 14.8 31.4 16.8 33.4 C19 35.6 21.2 38.6 23.4 40.4" />,
+  ),
 };
 
-function Glyph({ label, children, view = "0 0 64 64" }: { label: string; children: JSX.Element; view?: string }) {
+// Drawn slim, shown a little fuller: widen around the hand's centre line.
+// Strokes keep their width (vector-effect in CSS), so nothing distorts.
+const WIDEN = "translate(32.3 0) scale(1.2 1) translate(-32.3 0)";
+
+function Glyph({ label, children, view = "9 4 47 66" }: { label: string; children: JSX.Element; view?: string }) {
   return (
     <svg className="glyph" viewBox={view} role="img" aria-label={label}>
-      {children}
+      <g transform={WIDEN}>{children}</g>
     </svg>
   );
 }
 
 export const LetterGlyph = ({ letter }: { letter: Letter }) => (
-  <Glyph label={`ASL letter ${letter}`}>{LETTERS[letter]}</Glyph>
+  <Glyph label={`ASL letter ${letter}`} view={letter === "G" ? "1 4 54 66" : undefined}>
+    {LETTERS[letter]}
+  </Glyph>
 );
 
 export const QualityGlyph = ({ q, label }: { q: Quality; label: string }) => <Glyph label={label}>{QUALITIES[q]}</Glyph>;
 
 export const TiltGlyph = ({ acc }: { acc: Accidental }) => {
-  const turn = acc === "flat" ? -22 : acc === "sharp" ? 22 : 0;
+  const turn = acc === "flat" ? -20 : acc === "sharp" ? 20 : 0;
   return (
-    <Glyph label={`Hand tilted for ${acc}`} view="-4 -6 72 72">
+    <Glyph label={`Hand tilted for ${acc}`} view="4 -4 56 74">
       <>
-        <g transform={`rotate(${turn} 33.5 58)`}>
-          <Hand fingers={["up", "up", "up", "up"]} thumb={THUMB_ACROSS} />
-        </g>
+        <g transform={`rotate(${turn} 32.4 64)`}>{LETTERS.B}</g>
         {acc !== "natural" && (
           <path
             className="arrow"
-            d={
-              acc === "flat"
-                ? "M42 -1 C32 -4.4 21 -2.6 13 3.6 M13 3.6 L13.8 -1.8 M13 3.6 L18.6 4"
-                : "M22 -1 C32 -4.4 43 -2.6 51 3.6 M51 3.6 L50.2 -1.8 M51 3.6 L45.4 4"
-            }
+            d={acc === "flat" ? "M40 0 C31 -2.6 22 -1 15.4 4 M15.4 4 L16 -0.8 M15.4 4 L20.2 4.4" : "M24 0 C33 -2.6 42 -1 48.6 4 M48.6 4 L48 -0.8 M48.6 4 L43.8 4.4"}
           />
         )}
       </>

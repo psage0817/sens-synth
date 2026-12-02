@@ -877,11 +877,11 @@ button {
 }
 
 .panel--key {
-  width: 132px;
+  width: 140px;
 }
 
 .panel--mods {
-  width: 206px;
+  width: 218px;
 }
 
 .panel--tabs {
@@ -974,8 +974,8 @@ button {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 54px;
-  padding: 4px 8px;
+  min-height: 58px;
+  padding: 3px 8px 3px 4px;
   border-radius: 10px;
   text-align: left;
   touch-action: none;
@@ -984,8 +984,8 @@ button {
 
 .key-row .glyph {
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
 }
 
 .key-row__letter {
@@ -1037,7 +1037,7 @@ button {
   background: var(--glyph-bg);
   fill: none;
   stroke: currentColor;
-  stroke-width: 2.1;
+  stroke-width: 1.5px;
   stroke-linecap: round;
   stroke-linejoin: round;
   overflow: visible;
@@ -1047,12 +1047,16 @@ button {
   fill: var(--glyph-bg);
 }
 
+.glyph :is(path, circle) {
+  vector-effect: non-scaling-stroke;
+}
+
 .glyph .thin {
-  stroke-width: 1.5;
+  stroke-width: 1.1px;
 }
 
 .glyph .arrow {
-  stroke-width: 2;
+  stroke-width: 1.4px;
 }
 
 [aria-pressed="true"] > .glyph {
@@ -1077,8 +1081,8 @@ button {
 }
 
 .tilt .glyph {
-  width: 40px;
-  height: 40px;
+  width: 46px;
+  height: 46px;
 }
 
 /* tabs */

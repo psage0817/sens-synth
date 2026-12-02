@@ -21,12 +21,21 @@ const FINGERS = [
   [17, 18, 19, 20], // pinky
 ] as const;
 
+// How far a fingertip reaches past its knuckle along the hand's own
+// wrist-to-knuckles direction, in palm lengths. Measured in the hand's frame,
+// so tilting or turning the hand doesn't change it.
+function reachOf(h: Pt[], mcp: number, tip: number) {
+  const up = norm(sub(h[9], h[0]));
+  return dot(sub(h[tip], h[mcp]), up) / (d(h[0], h[9]) || 1);
+}
+
 function fingerState(h: Pt[], [mcp, pip, dip, tip]: readonly number[]): FingerState {
+  const r = reachOf(h, mcp, tip);
+  if (r > 0.45) return "up";
+  if (r < 0.12 || d(h[tip], h[0]) < d(h[pip], h[0])) return "folded";
+  // a straight finger pointing sideways (G) also counts as up
   const len = d(h[mcp], h[pip]) + d(h[pip], h[dip]) + d(h[dip], h[tip]);
-  const straight = d(h[mcp], h[tip]) / len; // 1 = straight
-  const out = d(h[tip], h[0]) / d(h[pip], h[0]); // >1 = tip beyond the knuckle
-  if (straight > 0.82 && out > 1.12) return "up";
-  if (out < 1.0) return "folded";
+  if (d(h[mcp], h[tip]) / len > 0.9 && d(h[tip], h[0]) > d(h[pip], h[0]) * 1.15) return "up";
   return "bent";
 }
 
@@ -76,16 +85,19 @@ export function readLetter(h: Pt[]): Letter | null {
   return null;
 }
 
-/** Right hand: chord quality from the fingers held up. */
-export function readQuality(h: Pt[]): Quality | null {
-  const r = readHand(h);
-  const [i, m, rg, p] = r.fingers.map((f) => f === "up");
-  if (!i && !m && !rg && !p) return "maj";
-  if (i && !m && !rg && !p) return "m";
-  if (i && m && !rg && !p) return "7";
-  if (i && m && rg && !p) return "maj7";
-  if (i && m && rg && p) return "sus4";
-  return null;
+/**
+ * Chord type from how many fingers are raised (thumb ignored): none = major,
+ * one = minor, two = 7th, three = major 7th, four = sus4. Counting, rather
+ * than demanding exact fingers, forgives a slightly bent ring finger or
+ * fingers spread apart.
+ */
+export function readQuality(h: Pt[]): Quality | undefined {
+  const reach = FINGERS.map(([mcp, , , tip]) => reachOf(h, mcp, tip));
+  const raised = reach.filter((r) => r > 0.38).length;
+  const unsure = reach.some((r) => r > 0.24 && r <= 0.38);
+  // a finger halfway up is ambiguous: keep the last reading until it settles
+  if (unsure && raised < 4) return undefined;
+  return (["maj", "m", "7", "maj7", "sus4"] as const)[raised];
 }
 
 /** Right hand: lean the hand left for flat, right for sharp (as seen on screen). */

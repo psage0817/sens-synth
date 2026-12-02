@@ -43,13 +43,14 @@ export function Panel(props: {
 }
 
 export function LetterKey(props: {
+  hand: string;
   active: Letter | null;
   open: boolean;
   onToggle(): void;
   onPress(l: Letter): void;
 }) {
   return (
-    <Panel id="key" title="ASL key" hint="Left hand" open={props.open} onToggle={props.onToggle} className="panel--key">
+    <Panel id="key" title="ASL key" hint={props.hand} open={props.open} onToggle={props.onToggle} className="panel--key">
       <ul className="key-list">
         {LETTERS.map((l) => (
           <li key={l}>
@@ -73,6 +74,7 @@ export function LetterKey(props: {
 }
 
 export function ModifierKey(props: {
+  hand: string;
   quality: Quality;
   acc: Accidental;
   open: boolean;
@@ -81,7 +83,7 @@ export function ModifierKey(props: {
   onAcc(a: Accidental): void;
 }) {
   return (
-    <Panel id="mods" title="Modifiers" hint="Right hand" open={props.open} onToggle={props.onToggle} className="panel--mods">
+    <Panel id="mods" title="Modifiers" hint={props.hand} open={props.open} onToggle={props.onToggle} className="panel--mods">
       <h3 className="panel__sub">Chord type</h3>
       <ul className="key-list">
         {QUALITIES.map((q) => (

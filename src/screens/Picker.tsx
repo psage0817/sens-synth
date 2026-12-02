@@ -4,7 +4,7 @@ import { createScroller } from "../scroller";
 import { StackGallery, type GalleryHandle } from "../components/StackGallery";
 import { ListGallery, LIST_ITEM_H } from "../components/ListGallery";
 import { Overlay, type OverlayHandle } from "../components/Overlay";
-import { createDwell, createHandPointer } from "../vision/hand";
+import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
 import { subscribe, tweaks } from "../tweaks";
 
@@ -142,7 +142,6 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     addEventListener("pointerup", up);
     addEventListener("pointercancel", up);
 
-    const dwell = createDwell(0.9);
     let parked: { x: number; y: number } | null = null;
     let lastPt = { x: 0, y: 0 };
     let still = 0;
@@ -178,7 +177,13 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
         const moved = Math.hypot(ptr.x - lastPt.x, ptr.y - lastPt.y);
         lastPt = { x: ptr.x, y: ptr.y };
         still = moved < 1.2 ? still + dt : 0;
-        if (!axis) {
+        if (ptr.pressing) {
+          // mid-tap: hold the list where it is; carry on from here afterwards
+          if (grab) {
+            grab = { x: ptr.x, y: ptr.y, axis: grab.axis };
+            scroller.grab(); // re-anchor so the list doesn't jump when the tap ends
+          }
+        } else if (!axis) {
           if (grab) scroller.release();
           grab = null;
           parked = null;
@@ -200,14 +205,17 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
             grab = null;
           }
         }
-        // Hold still to press.
-        const d = dwell(target, ptr, dt);
-        ptr.dwell = d.progress;
-        if (d.fire instanceof HTMLElement) {
+        // Tap the fingertip toward the screen to press what it points at.
+        if (ptr.pressed) {
+          ptr.pressed = false;
           if (grab) (scroller.release(), (grab = null));
-          const song = d.fire.dataset.song;
-          if (song !== undefined) pick(Number(song));
-          else d.fire.click();
+          parked = null;
+          const hit = document.elementFromPoint(ptr.pressAt.x, ptr.pressAt.y)?.closest("[data-hand-target]");
+          if (hit instanceof HTMLElement) {
+            const song = hit.dataset.song;
+            if (song !== undefined) pick(Number(song));
+            else hit.click();
+          }
         }
       } else {
         if (hovered) {
@@ -215,7 +223,6 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
           hovered = null;
         }
         if (grab && !ptr.present) (scroller.release(), (grab = null));
-        ptr.dwell = 0;
       }
 
       const p = scroller.tick(dt);
@@ -238,7 +245,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
   const [hintLong, hintShort] = !video
     ? ["Drag, scroll or use the arrow keys to browse · Click a song to pick it", "Drag to browse, tap to pick"]
     : handSeen
-      ? ["Point and move your finger to scroll · Hold still on a song to pick it", "Point to scroll, hold still to pick"]
+      ? ["Point and move your finger to scroll · Tap toward the screen on a song to pick it", "Point to scroll, tap to pick"]
       : ["Raise a hand and point to browse", "Raise a hand to browse"];
 
   return (

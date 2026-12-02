@@ -6,7 +6,7 @@ import { Overlay, type OverlayHandle } from "../components/Overlay";
 import { chartName, chordName, sameChord, QUALITIES, type Accidental, type Chord, type Letter, type Quality } from "../music";
 import { isMuted, playChord, setMuted, tick, unlockAudio } from "../audio";
 import { readLetter, readQuality, readTilt, steady } from "../vision/signs";
-import { createDwell, createHandPointer } from "../vision/hand";
+import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
 
 type Props = {
@@ -58,6 +58,9 @@ export function Synth({ video, songIndex, onBack }: Props) {
       return { ...o, [k]: !o[k] };
     });
   const [how, setHow] = useState(false);
+  const [swapped, setSwapped] = useState(() => loadOpen("swap-hands", false));
+  const swapRef = useRef(swapped);
+  swapRef.current = swapped;
   const [muted, setMutedState] = useState(isMuted());
 
   // play-along
@@ -124,7 +127,6 @@ export function Synth({ video, songIndex, onBack }: Props) {
     let latest: Frame | null = null;
     const stop = video ? track(video, (f) => (latest = f)) : () => {};
     const pointer = createHandPointer();
-    const dwell = createDwell(1.1);
     const sL = steady<Letter>(3);
     const sQ = steady<Quality>(3);
     let tilt: Accidental = "natural";
@@ -154,21 +156,31 @@ export function Synth({ video, songIndex, onBack }: Props) {
       const fresh = f !== lastFrame;
       lastFrame = f;
       if (fresh && f) {
-        const L = f.hands.find((h) => h.side === "left");
-        const R = f.hands.find((h) => h.side === "right");
+        // Which hand is which: on the mirrored screen your left hand is the one
+        // left of your nose. Labels from the model are not trusted.
+        const mid = f.face?.[1]?.x ?? innerWidth / 2;
+        let sides = f.hands.map((h) => ({ pts: h.pts, left: h.pts[0].x < mid }));
+        if (sides.length === 2 && sides[0].left === sides[1].left) {
+          const [a, b] = sides[0].pts[0].x < sides[1].pts[0].x ? [sides[0], sides[1]] : [sides[1], sides[0]];
+          sides = [{ ...a, left: true }, { ...b, left: false }];
+        }
+        const letterSide = !swapRef.current;
+        const L = sides.find((h) => h.left === letterSide);
+        const R = sides.find((h) => h.left !== letterSide);
         const l = L ? sL(readLetter(L.pts)) : sL(null);
-        const q = R ? sQ(readQuality(R.pts)) : sQ(null);
+        const rq = R ? readQuality(R.pts) : null;
+        const q = rq === undefined ? shown.q : sQ(rq);
         if (R) tilt = readTilt(R.pts, tilt);
         const a = R ? tilt : null;
         if (l !== shown.l) setHandLetter(l);
         if (q !== shown.q) setHandQuality(q);
         if (a !== shown.a) setHandAcc(a);
         shown = { l, q, a };
-        place(chipL.current, L?.pts, L ? l ?? "?" : "");
+        place(chipL.current, L?.pts, L ? `${l ?? "?"}` : "");
         const qName = q ? QUALITIES.find((x) => x.q === q)!.name : "?";
         place(chipR.current, R?.pts, R ? `${qName}${a === "flat" ? " · ♭" : a === "sharp" ? " · ♯" : ""}` : "");
       }
-      // One hand alone works the buttons: point at one and hold still.
+      // One hand alone works the buttons: point at one and tap toward the screen.
       // With both hands up you're playing, so the cursor steps aside.
       const one = f && f.hands.length === 1 ? f.hands[0].pts : null;
       if (fresh || !f) pointer.frame(one, f?.t ?? now);
@@ -180,9 +192,12 @@ export function Synth({ video, songIndex, onBack }: Props) {
         target?.setAttribute("data-hover", "");
         hovered = target;
       }
-      const d = dwell(target, ptr, dt);
-      ptr.dwell = ptr.present ? d.progress : 0;
-      if (d.fire instanceof HTMLElement) d.fire.click();
+      // Tap toward the screen to press what the fingertip points at.
+      if (ptr.pressed) {
+        ptr.pressed = false;
+        const hit = document.elementFromPoint(ptr.pressAt.x, ptr.pressAt.y)?.closest("[data-hand-target]");
+        if (hit instanceof HTMLElement) hit.click();
+      }
       overlay.current?.draw(f?.face ?? null, ptr, dt);
     };
     raf = requestAnimationFrame(loop);
@@ -260,24 +275,40 @@ export function Synth({ video, songIndex, onBack }: Props) {
         >
           {muted ? "Sound off" : "Sound on"}
         </button>
+        <button
+          type="button"
+          className="pill-btn"
+          data-hand-target
+          aria-pressed={swapped}
+          title="Spell letters with your right hand and use your left for chord type"
+          onClick={() =>
+            setSwapped((v) => {
+              saveOpen("swap-hands", !v);
+              return !v;
+            })
+          }
+        >
+          {swapped ? "Letters: right hand" : "Letters: left hand"}
+        </button>
       </div>
 
       {how && (
         <div className="how" role="dialog" aria-label="How it works">
           <ol>
             <li>
-              <strong>Left hand spells the chord’s letter.</strong> Make an ASL letter from A to G and hold it. The synth plays for
+              <strong>{swapped ? "Right" : "Left"} hand spells the chord’s letter.</strong> Make an ASL letter from A to G and hold it. The synth plays for
               as long as you hold it.
             </li>
             <li>
-              <strong>Right hand picks the chord type.</strong> A fist is major, one finger minor, two a 7th, three a major 7th, an
+              <strong>{swapped ? "Left" : "Right"} hand picks the chord type.</strong> A fist is major, one finger minor, two a 7th, three a major 7th, an
               open hand sus4.
             </li>
             <li>
-              <strong>Tilt your right hand</strong> to the left for flat, to the right for sharp.
+              <strong>Tilt that hand</strong> to the left for flat, to the right for sharp. Mixed up? “Letters: left hand” at the
+              top switches which hand does what.
             </li>
             <li>
-              <strong>To press a button,</strong> point at it with one hand and hold still until the ring fills.
+              <strong>To press a button,</strong> point at it with one hand and tap your fingertip toward the screen.
             </li>
             <li>
               <strong>No camera?</strong> Hold a letter in the key with your mouse, or hold A–G on your keyboard. Keys 1–5 pick the
@@ -301,6 +332,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
 
       <div className="synth__keys">
         <LetterKey
+          hand={swapped ? "Right hand" : "Left hand"}
           active={letter}
           open={open.key}
           onToggle={() => toggle("key")}
@@ -310,6 +342,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
           }}
         />
         <ModifierKey
+          hand={swapped ? "Left hand" : "Right hand"}
           quality={quality}
           acc={acc}
           open={open.mods}
@@ -349,7 +382,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
             : chord
               ? "Playing"
               : video
-                ? "Show a letter with your left hand"
+                ? `Show a letter with your ${swapped ? "right" : "left"} hand`
                 : "Hold a letter in the key, or A–G on your keyboard"}
         </p>
       </div>
