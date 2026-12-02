@@ -77,9 +77,11 @@ export function readLetter(h: Pt[]): Letter | null {
   if (m === "up" && rg === "up" && p === "up" && gapIndex < 0.32) return "F";
   // B: four fingers up, thumb folded across the palm
   if (up === 4 && !r.thumbOut) return "B";
-  // D: the index points up and the thumb tip touches the middle finger
+  // D and G are told apart by the thumb, not by which way the hand points,
+  // so a tilted D or an upward G still reads right.
+  // D: the index is up and the thumb tip touches the middle finger
   // (whatever the other fingers are doing; they don't always curl tight).
-  if (i === "up" && rg !== "up" && gapMiddle < 0.45) return "D";
+  if (i === "up" && rg !== "up" && gapMiddle < 0.5) return "D";
   // C: the fingers reach out together and the thumb sits opposite with a
   // gap. Seen side-on (the usual way to sign it) a C looks like straight
   // fingers plus an open thumb; seen face-on its fingers look bent. The
@@ -88,11 +90,13 @@ export function readLetter(h: Pt[]): Letter | null {
   if (r.thumbOut && folded === 0 && together && gapIndex > 0.4 && gapIndex < 1.25) return "C";
   const bent = r.fingers.filter((f) => f === "bent").length;
   if (bent >= 3 && up === 0 && gapIndex > 0.5 && gapIndex < 1.3) return "C";
-  // G (or a D with the thumb loose): the index alone is out. G points it
-  // sideways, often on a diagonal.
+  // G: the index alone is out and the thumb lies along it, pointing the
+  // same way. If the thumb is doing neither (a loose D), fall back to which
+  // way the index points.
   if (i === "up" && m !== "up" && rg !== "up" && p !== "up") {
     const dir = norm(sub(h[8], h[5]));
-    return Math.abs(dir.x) > Math.abs(dir.y) * 0.75 ? "G" : "D";
+    const thumbAlong = dot(dir, norm(sub(h[4], h[2]))) > 0.9;
+    return thumbAlong || Math.abs(dir.x) > Math.abs(dir.y) * 1.15 ? "G" : "D";
   }
   // A and E: a closed hand. A keeps the thumb up beside the index;
   // E tucks it under the curled fingertips.
