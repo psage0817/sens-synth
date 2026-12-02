@@ -51,6 +51,10 @@ export type HandPointer = {
   pressAt: Pt;
   /** the hand has been still long enough that a tap would count */
   ready: boolean;
+  /** index and middle up, ring and pinky down: the scroll gesture */
+  twoUp: boolean;
+  /** ms since this hand came into view */
+  age: number;
 };
 
 const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -62,7 +66,9 @@ export function createHandPointer() {
   let target: Pt | null = null;
   let lost = 0;
   let pointingVotes = 0;
-  const state: HandPointer = { present: false, x: 0, y: 0, pointing: false, dwell: 0, pressing: false, pressed: false, pressAt: { x: 0, y: 0 }, ready: false };
+  const state: HandPointer = { present: false, x: 0, y: 0, pointing: false, dwell: 0, pressing: false, pressed: false, pressAt: { x: 0, y: 0 }, ready: false, twoUp: false, age: 0 };
+  let twoVotes = 0;
+  let seenAt = 0;
   // Tap detection. A pointing finger tapped toward the screen looks shorter
   // to the camera for a moment, but so does a finger on a hand that's moving
   // or turning. So a tap only counts when:
@@ -87,6 +93,8 @@ export function createHandPointer() {
         state.ready = false;
         if (++lost > 6) {
           state.present = false;
+          state.twoUp = false;
+          twoVotes = 0;
           state.pressing = false;
           frozen = null;
           state.pointing = false;
@@ -145,10 +153,16 @@ export function createHandPointer() {
       if (!state.pressing) state.dwell = 0;
       target = frozen ?? raw;
       if (!state.present) {
+        seenAt = t;
         state.x = target.x;
         state.y = target.y;
       }
       state.present = true;
+      state.age = t - seenAt;
+      const twoNow = isUp(hand, 6, 8) && isUp(hand, 10, 12) && !isUp(hand, 14, 16) && !isUp(hand, 18, 20);
+      twoVotes = Math.max(-2, Math.min(2, twoVotes + (twoNow ? 1 : -1)));
+      if (twoVotes >= 2) state.twoUp = true;
+      if (twoVotes <= -2) state.twoUp = false;
       const pointingNow = isUp(hand, 6, 8) && others;
       // a couple of frames of agreement so a flicker doesn't drop the grab;
       // a tap bends the finger, so pointing holds while one is under way

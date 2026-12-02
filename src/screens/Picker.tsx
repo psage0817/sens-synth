@@ -23,9 +23,9 @@ const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 const STACK_AXIS = { x: Math.cos(-0.52), y: Math.sin(-0.52) };
 const PX_PER_SONG = 190;
 const SIDEBAR_ITEM_H = 56;
-// A hand flick covers more distance than a thumb swipe; scale it down so one
-// flick moves a song or two, not the whole set.
-const FLICK_GAIN = 0.6;
+// Hand movement covers more distance than a fingertip on glass; scale it so
+// a comfortable movement moves a song or two, not the whole set.
+const SCROLL_GAIN = 0.75;
 
 export function Picker({ video, gallery, onGallery, onPick }: Props) {
   const scroller = useRef(createScroller(SONGS.length, reduced)).current;
@@ -150,7 +150,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     let lastPt = { x: 0, y: 0 };
     let vel = { x: 0, y: 0 };
     let tracking = false;
-    let swipe: { x: number; y: number; axis: "stack" | "column" | "sidebar"; peak: number; peakAt: number } | null = null;
+    let swipe: { x: number; y: number; axis: "stack" | "column" | "sidebar" } | null = null;
     // Where pointing scrolls: the song list column, the sidebar, or (stacks) open space.
     const scrollAxis = (under: Element | null, x: number): "stack" | "column" | "sidebar" | null => {
       if (under?.closest(".sidebar")) return "sidebar";
@@ -179,40 +179,35 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
           target?.setAttribute("data-hover", "");
           hovered = target;
         }
-        // Flick to scroll, like a phone list: slow movement only aims the
-        // cursor; a quick flick grabs the list, which follows the flick and
-        // then coasts on and settles on a song.
+        // Two fingers up scrolls, like two-finger scrolling on a trackpad:
+        // the list moves with the fingers, and glides on when they come down.
+        // One finger only aims and taps; it never moves the list.
         if (!tracking) {
           lastPt = { x: ptr.x, y: ptr.y };
           tracking = true;
         }
-        const k = 1 - Math.exp(-dt * 14);
+        const k = 1 - Math.exp(-dt * 16);
         vel.x += ((ptr.x - lastPt.x) / Math.max(dt, 1 / 240) - vel.x) * k;
         vel.y += ((ptr.y - lastPt.y) / Math.max(dt, 1 / 240) - vel.y) * k;
         lastPt = { x: ptr.x, y: ptr.y };
-        const axis = swipe?.axis ?? scrollAxis(under, ptr.x);
-        const speed = axis === "stack" ? Math.abs(vel.x * STACK_AXIS.x + vel.y * STACK_AXIS.y) : Math.abs(vel.y);
-        const songsPerSec = axis
-          ? axis === "stack"
+        const canScroll = ptr.twoUp && !ptr.pressing && ptr.age > 500;
+        const axis = swipe?.axis ?? (canScroll ? scrollAxis(under, ptr.x) : null);
+        const songsPerSec = !axis
+          ? 0
+          : axis === "stack"
             ? -(vel.x * STACK_AXIS.x + vel.y * STACK_AXIS.y) / PX_PER_SONG
-            : -vel.y / (axis === "sidebar" ? SIDEBAR_ITEM_H : LIST_ITEM_H)
-          : 0;
-        if (!swipe) {
-          if (axis && !ptr.pressing && speed > 620) {
-            swipe = { x: ptr.x, y: ptr.y, axis, peak: songsPerSec, peakAt: now };
+            : -vel.y / (axis === "sidebar" ? SIDEBAR_ITEM_H : LIST_ITEM_H);
+        if (canScroll && axis) {
+          if (!swipe) {
+            swipe = { x: ptr.x, y: ptr.y, axis };
             scroller.grab();
+          } else {
+            scroller.drag(offsetFor(ptr.x - swipe.x, ptr.y - swipe.y, swipe.axis) * SCROLL_GAIN);
           }
-        } else {
-          scroller.drag(offsetFor(ptr.x - swipe.x, ptr.y - swipe.y, swipe.axis) * FLICK_GAIN);
-          if (Math.abs(songsPerSec) >= Math.abs(swipe.peak) * 0.8) {
-            swipe.peak = songsPerSec;
-            swipe.peakAt = now;
-          }
-          // the flick is ending: hand the motion over to momentum
-          if (speed < 260 || now - swipe.peakAt > 220) {
-            scroller.fling((now - swipe.peakAt < 260 ? swipe.peak : songsPerSec) * FLICK_GAIN);
-            swipe = null;
-          }
+        } else if (swipe) {
+          // fingers came down: keep the motion going, then settle on a song
+          scroller.fling(songsPerSec * SCROLL_GAIN);
+          swipe = null;
         }
         // Tap the fingertip toward the screen to press what it points at.
         if (ptr.pressed) {
@@ -255,7 +250,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
   const [hintLong, hintShort] = !video
     ? ["Drag, scroll or use the arrow keys to browse · Click a song to pick it", "Drag to browse, tap to pick"]
     : handSeen
-      ? ["Flick your finger up or down to scroll · Point at a song, then tap toward the screen to pick it", "Flick to scroll · point and tap to pick"]
+      ? ["Two fingers up to scroll · Point with one finger and tap toward the screen to pick", "Two fingers to scroll · point and tap to pick"]
       : ["Raise a hand and point to browse", "Raise a hand to browse"];
 
   return (

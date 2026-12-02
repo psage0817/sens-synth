@@ -515,29 +515,6 @@ button {
   width: min(440px, 46vw);
 }
 
-.list-stage::before {
-  /* the reading line: the active row always lands here */
-  content: "";
-  position: absolute;
-  left: -10px;
-  right: 0;
-  top: -6px;
-  height: 92px;
-  border-radius: 14px;
-  background: var(--veil);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-}
-
-[data-fisheye] .list-stage::before {
-  left: 44px;
-  right: -40px;
-}
-
-.app:not([data-camera], [data-standin]) .list-stage::before {
-  background: rgba(228, 211, 251, 0.6);
-}
-
 .list-track {
   position: relative;
   margin: 0;
@@ -561,10 +538,41 @@ button {
   align-items: center;
   gap: 16px;
   width: 100%;
-  height: 80px;
-  padding: 0 8px 0 0;
+  height: 84px;
+  padding: 6px 14px 6px 6px;
+  margin-left: -6px;
   text-align: left;
-  border-radius: 10px;
+  border-radius: 14px;
+  transition: background-color 160ms var(--ease-out);
+}
+
+/* The highlight sits on a song: the one your finger is on (that's what a tap
+   picks), or the current song when nothing is pointed at. */
+.list-item__button[data-hover],
+.list-track:not(:has([data-hover])) .list-item[data-active] .list-item__button {
+  background: var(--veil);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+.app:not([data-camera], [data-standin]) :is(.list-item__button[data-hover], .list-track:not(:has([data-hover])) .list-item[data-active] .list-item__button) {
+  background: rgba(228, 211, 251, 0.6);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .list-item__button:hover {
+    background: var(--veil);
+  }
+}
+
+/* pointing at another song moves the cover ring there too */
+.list-track:has([data-hover]) .list-item[data-active] .list-item__cover {
+  box-shadow: none;
+}
+
+/* the song under your finger is always fully visible */
+.list-item:has(> [data-hover]) {
+  opacity: 1 !important;
 }
 
 .list-item__cover {
@@ -723,6 +731,12 @@ button {
   transform-origin: 22px 22px;
   transform: scale(0.6);
   transition: transform 160ms var(--ease-out), fill 160ms var(--ease-out);
+}
+
+/* two fingers up: scrolling */
+.hand-cursor[data-scrolling] .hand-cursor__dot {
+  fill: var(--sheet);
+  transform: scale(0.85, 1.9);
 }
 
 /* settled and ready: a tap now will press */
