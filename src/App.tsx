@@ -18,7 +18,7 @@ type Phase =
 
 export function App() {
   const video = useRef<HTMLVideoElement>(null);
-  const [phase, setPhase] = useState<Phase>(PREVIEW ? { at: "picker" } : { at: "gate" });
+  const [phase, setPhase] = useState<Phase>({ at: "gate" });
   const [camera, setCamera] = useState(false);
   const [backdrop, setBackdrop] = useState(tweaks.backdrop);
   const tweaksOn = showTweaks();

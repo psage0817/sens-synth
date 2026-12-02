@@ -23,7 +23,8 @@ export function Picker({ video, onPick }: Props) {
   const [handSeen, setHandSeen] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [showHint, setShowHint] = useState(tweaks.hint);
-  useEffect(() => subscribe(() => setShowHint(tweaks.hint)), []);
+  const [scratch, setScratch] = useState(tweaks.scratch);
+  useEffect(() => subscribe(() => (setShowHint(tweaks.hint), setScratch(tweaks.scratch))), []);
   const leavingRef = useRef(false);
 
   const pick = (i: number | null) => {
@@ -200,7 +201,7 @@ export function Picker({ video, onPick }: Props) {
       <header className="picker__head">
         <h1>Pick a Sensasians song!</h1>
         <button type="button" className="scratch" data-hand-target onClick={() => pick(null)}>
-          Or start from scratch
+          {scratch === "underline" ? "(or, start from scratch)" : "Or start from scratch"}
         </button>
         <p className="picker__concert">
           {season.term} · {season.name}

@@ -233,7 +233,7 @@ button {
   font-size: clamp(40px, 5.6vw, 76px);
   line-height: 1;
   letter-spacing: -0.03em;
-  font-weight: 700;
+  font-weight: var(--title-w, 500);
   text-wrap: balance;
 }
 
@@ -250,6 +250,20 @@ button {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 14px;
+}
+
+[data-align="center"] .gate__main {
+  justify-self: center;
+  text-align: center;
+}
+
+[data-align="center"] .gate__lede,
+[data-align="center"] .gate__error {
+  margin-inline: auto;
+}
+
+[data-align="center"] .gate__actions {
+  justify-content: center;
 }
 
 .gate__error {
@@ -356,6 +370,18 @@ button {
     border-color: var(--sheet);
     color: var(--ink);
   }
+}
+
+/* the original underlined link */
+[data-scratch="underline"] .scratch {
+  margin-top: 4px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-row);
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
 }
 
 .picker__concert {
@@ -543,6 +569,11 @@ button {
   bottom: auto;
   left: auto;
   right: var(--edge);
+}
+
+/* preview only: keep the options button clear of it */
+.app:has(.gate):has(.tweaks) .insta {
+  right: calc(var(--edge) + 172px);
 }
 
 .app:not([data-camera], [data-standin]) .insta {
@@ -772,7 +803,7 @@ button {
 .tutorial h1 {
   margin: 0;
   font-size: clamp(34px, 4.4vw, 56px);
-  font-weight: 700;
+  font-weight: var(--title-w, 500);
   line-height: 1.02;
   letter-spacing: -0.025em;
   text-wrap: balance;
@@ -874,6 +905,20 @@ button {
   margin: 14px 0 0;
   font-size: var(--t-s);
   color: rgba(255, 255, 255, 0.72);
+}
+
+/* centred: an even scrim, heading and button centred, steps a centred column */
+[data-align="center"] .tutorial {
+  justify-items: center;
+  background: rgba(14, 12, 18, 0.62);
+}
+
+[data-align="center"] .tutorial__inner {
+  text-align: center;
+}
+
+[data-align="center"] .tutorial__steps {
+  text-align: left;
 }
 
 @media (max-width: 640px) {
@@ -1085,11 +1130,23 @@ button {
 }
 
 .panel--tabs {
-  width: min(430px, 32vw);
+  width: min(300px, 26vw);
+}
+
+[data-tabs-width="s"] .panel--tabs {
+  width: min(250px, 22vw);
+}
+
+[data-tabs-width="l"] .panel--tabs {
+  width: min(350px, 30vw);
 }
 
 .panel--tabs[data-open] {
   height: 100%;
+}
+
+[data-tabs-height="short"] .panel--tabs[data-open] {
+  height: min(100%, 480px);
 }
 
 .panel__head {
@@ -1320,6 +1377,8 @@ button {
 }
 
 .tabs__controls .pill-btn {
+  flex: none;
+  white-space: nowrap;
   background: rgba(255, 255, 255, 0.12);
 }
 
@@ -1340,17 +1399,21 @@ button {
   color: rgba(255, 255, 255, 0.74);
 }
 
+.tabs__bars + .tabs__note {
+  margin-top: 8px;
+}
+
 .tabs__note strong {
   font-weight: 600;
   color: var(--sheet);
 }
 
 .tabs__bars {
-  /* a lead sheet: four bars to a line, bar lines between them */
+  /* a numbered chord sheet: no boxes, no bar lines */
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   align-content: start;
-  row-gap: 10px;
+  gap: 2px 12px;
   flex: 1;
   min-height: 0;
   margin: 0;
@@ -1362,52 +1425,41 @@ button {
   scrollbar-color: rgba(228, 211, 251, 0.3) transparent;
 }
 
-.tabs__bars li {
-  border-left: 1px solid rgba(228, 211, 251, 0.35);
-}
-
-/* the start of each line gets a heavier bar line */
-.tabs__bars li:nth-child(4n + 1) {
-  border-left: 2px solid rgba(228, 211, 251, 0.6);
-}
-
-.tabs__bars li:nth-child(4n) {
-  border-right: 1px solid rgba(228, 211, 251, 0.35);
+[data-tabs-cols="1"] .tabs__bars {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .bar {
-  position: relative;
   display: grid;
-  align-content: start;
-  gap: 1px;
+  grid-template-columns: 26px minmax(0, 1fr);
+  align-items: baseline;
+  column-gap: 8px;
   width: 100%;
-  min-height: 48px;
-  padding: 14px 6px 6px;
+  padding: 5px 6px 5px 2px;
+  border-radius: var(--r-row);
   text-align: left;
-  transition: background-color 160ms var(--ease-out);
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
 
-/* bar numbers only where a line starts, as on a printed chart */
 .bar__n {
-  position: absolute;
-  top: 1px;
-  left: 5px;
-  font-size: 10px;
+  justify-self: end;
+  min-width: 22px;
+  padding: 1px 0;
+  border-radius: var(--r-pill);
+  font-size: var(--t-xs);
+  text-align: center;
   color: rgba(255, 255, 255, 0.5);
   font-variant-numeric: tabular-nums;
-}
-
-.tabs__bars li:not(:nth-child(4n + 1)) .bar__n {
-  display: none;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
 
 .bar__chords {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 6px;
-  font-size: var(--t-m);
-  font-weight: 650;
-  line-height: 1.2;
+  gap: 0 10px;
+  font-size: var(--t-l);
+  font-weight: 600;
+  line-height: 1.25;
   color: var(--sheet);
 }
 
@@ -1417,26 +1469,37 @@ button {
 }
 
 .bar__words {
-  font-size: var(--t-xs);
+  grid-column: 2;
+  font-size: var(--t-s);
   line-height: 1.3;
   color: rgba(255, 255, 255, 0.85);
   overflow-wrap: anywhere;
 }
 
-.bar[data-matched] {
-  background: rgba(228, 211, 251, 0.14);
+/* bars you've played get a white number */
+.bar[data-matched] .bar__n {
+  color: var(--white);
+  font-weight: 600;
 }
 
-.bar[data-now] {
+/* current bar: the number is circled, the chord goes white */
+[data-tabs-now="number"] .bar[data-now] .bar__n {
+  background: var(--sheet);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+[data-tabs-now="number"] .bar[data-now] .bar__chords {
+  color: var(--white);
+}
+
+/* or: the whole row lights up */
+[data-tabs-now="row"] .bar[data-now] {
   background: var(--sheet);
 }
 
-.bar[data-now] :is(.bar__chords, .bar__words) {
+[data-tabs-now="row"] .bar[data-now] :is(.bar__chords, .bar__words, .bar__n) {
   color: var(--ink);
-}
-
-.bar[data-now] .bar__n {
-  color: var(--ink-soft);
 }
 
 @media (hover: hover) and (pointer: fine) {

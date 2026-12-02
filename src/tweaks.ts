@@ -6,6 +6,13 @@ export type Tweaks = {
   hint: boolean;
   fisheye: boolean; // list bows out like a fish-eye lens
   fade: "off" | "soft" | "strong"; // list rows fade with distance
+  align: "center" | "left"; // camera screen + how-to layout
+  weight: "400" | "500" | "600" | "700"; // big headline weight
+  scratch: "underline" | "outline"; // "start from scratch" link style
+  tabsCols: "1" | "2"; // bars per line in the tabs
+  tabsWidth: "s" | "m" | "l";
+  tabsHeight: "tall" | "short";
+  tabsNow: "number" | "row"; // how the current bar is marked
 };
 
 export const DEFAULTS: Tweaks = {
@@ -14,6 +21,13 @@ export const DEFAULTS: Tweaks = {
   hint: true,
   fisheye: false,
   fade: "strong",
+  align: "center",
+  weight: "500",
+  scratch: "underline",
+  tabsCols: "2",
+  tabsWidth: "m",
+  tabsHeight: "tall",
+  tabsNow: "number",
 };
 
 export const SPRING: Record<Tweaks["feel"], { k: number; damping: number }> = {
@@ -22,7 +36,7 @@ export const SPRING: Record<Tweaks["feel"], { k: number; damping: number }> = {
   floaty: { k: 70, damping: 0.62 },
 };
 
-const KEY = "sens-tweaks-v3";
+const KEY = "sens-tweaks-v4";
 const load = (): Tweaks => {
   try {
     return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
@@ -51,7 +65,15 @@ export function subscribe(fn: () => void) {
 }
 
 export function applyCss() {
-  document.documentElement.toggleAttribute("data-fisheye", tweaks.fisheye);
+  const root = document.documentElement;
+  root.toggleAttribute("data-fisheye", tweaks.fisheye);
+  root.dataset.align = tweaks.align;
+  root.dataset.scratch = tweaks.scratch;
+  root.dataset.tabsCols = tweaks.tabsCols;
+  root.dataset.tabsWidth = tweaks.tabsWidth;
+  root.dataset.tabsHeight = tweaks.tabsHeight;
+  root.dataset.tabsNow = tweaks.tabsNow;
+  root.style.setProperty("--title-w", tweaks.weight);
 }
 
 export const PREVIEW = import.meta.env.VITE_PREVIEW === "1";

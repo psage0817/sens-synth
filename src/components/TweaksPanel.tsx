@@ -75,49 +75,129 @@ export function TweaksPanel({ screen, onScreen }: Props) {
             />
           </Section>
 
-          <Section title="List">
-            <Segmented
-              label="Shape"
-              value={tweaks.fisheye ? "fish" : "flat"}
-              options={[
-                ["fish", "Fish-eye"],
-                ["flat", "Straight"],
-              ]}
-              onChange={(v) => setTweaks({ fisheye: v === "fish" })}
-            />
-            <Segmented
-              label="Fade away from the selected song"
-              value={tweaks.fade}
-              options={[
-                ["strong", "Strong"],
-                ["soft", "Soft"],
-                ["off", "Off"],
-              ]}
-              onChange={(fade) => setTweaks({ fade })}
-            />
-          </Section>
+          {(screen === "gate" || screen === "tutorial") && (
+            <Section title={screen === "gate" ? "Camera screen" : "How-to"}>
+              <Segmented
+                label="Layout"
+                value={tweaks.align}
+                options={[
+                  ["center", "Centred"],
+                  ["left", "Left"],
+                ]}
+                onChange={(align) => setTweaks({ align })}
+              />
+              <Segmented
+                label="Headline weight"
+                value={tweaks.weight}
+                options={[
+                  ["400", "Regular"],
+                  ["500", "Medium"],
+                  ["600", "Semibold"],
+                  ["700", "Bold"],
+                ]}
+                onChange={(weight) => setTweaks({ weight })}
+              />
+            </Section>
+          )}
 
-          <Section title="Feel">
-            <Segmented
-              label="Scroll"
-              value={tweaks.feel}
-              options={[
-                ["snappy", "Snappy"],
-                ["default", "Smooth"],
-                ["floaty", "Floaty"],
-              ]}
-              onChange={(feel) => setTweaks({ feel })}
-            />
-            <Segmented
-              label="Gesture hint"
-              value={tweaks.hint ? "on" : "off"}
-              options={[
-                ["on", "Show"],
-                ["off", "Hide"],
-              ]}
-              onChange={(v) => setTweaks({ hint: v === "on" })}
-            />
-          </Section>
+          {screen === "picker" && (
+            <>
+              <Section title="List">
+                <Segmented
+                  label="Start from scratch"
+                  value={tweaks.scratch}
+                  options={[
+                    ["underline", "Underlined link"],
+                    ["outline", "Outlined button"],
+                  ]}
+                  onChange={(scratch) => setTweaks({ scratch })}
+                />
+                <Segmented
+                  label="Shape"
+                  value={tweaks.fisheye ? "fish" : "flat"}
+                  options={[
+                    ["fish", "Fish-eye"],
+                    ["flat", "Straight"],
+                  ]}
+                  onChange={(v) => setTweaks({ fisheye: v === "fish" })}
+                />
+                <Segmented
+                  label="Fade away from the selected song"
+                  value={tweaks.fade}
+                  options={[
+                    ["strong", "Strong"],
+                    ["soft", "Soft"],
+                    ["off", "Off"],
+                  ]}
+                  onChange={(fade) => setTweaks({ fade })}
+                />
+              </Section>
+
+              <Section title="Feel">
+                <Segmented
+                  label="Scroll"
+                  value={tweaks.feel}
+                  options={[
+                    ["snappy", "Snappy"],
+                    ["default", "Smooth"],
+                    ["floaty", "Floaty"],
+                  ]}
+                  onChange={(feel) => setTweaks({ feel })}
+                />
+                <Segmented
+                  label="Gesture hint"
+                  value={tweaks.hint ? "on" : "off"}
+                  options={[
+                    ["on", "Show"],
+                    ["off", "Hide"],
+                  ]}
+                  onChange={(v) => setTweaks({ hint: v === "on" })}
+                />
+              </Section>
+            </>
+          )}
+
+          {screen === "next" && (
+            <Section title="Tabs">
+              <Segmented
+                label="Bars per line"
+                value={tweaks.tabsCols}
+                options={[
+                  ["1", "One"],
+                  ["2", "Two"],
+                ]}
+                onChange={(tabsCols) => setTweaks({ tabsCols })}
+              />
+              <Segmented
+                label="Panel width"
+                value={tweaks.tabsWidth}
+                options={[
+                  ["s", "Narrow"],
+                  ["m", "Medium"],
+                  ["l", "Wide"],
+                ]}
+                onChange={(tabsWidth) => setTweaks({ tabsWidth })}
+              />
+              <Segmented
+                label="Panel height"
+                value={tweaks.tabsHeight}
+                options={[
+                  ["tall", "Tall"],
+                  ["short", "Short"],
+                ]}
+                onChange={(tabsHeight) => setTweaks({ tabsHeight })}
+              />
+              <Segmented
+                label="Current bar"
+                value={tweaks.tabsNow}
+                options={[
+                  ["number", "Circle the number"],
+                  ["row", "Highlight the row"],
+                ]}
+                onChange={(tabsNow) => setTweaks({ tabsNow })}
+              />
+            </Section>
+          )}
 
           <div className="tweaks__foot">
             <button type="button" className="tw-reset" onClick={() => setTweaks({ ...DEFAULTS })}>
