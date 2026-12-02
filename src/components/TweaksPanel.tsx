@@ -26,6 +26,13 @@ function Segmented<T extends string>(props: {
   );
 }
 
+const TAB_NOTES = {
+  numbered: "Every bar numbered, one or two to a line.",
+  rows: "Four bars to a line, like a printed chord chart, numbered at the start of each line.",
+  prompter: "One bar per line. The bar you're on sits big in the middle; the rest fade, like the song list.",
+  next: "A small card: the bar you're on and the next three. Nothing else.",
+} as const;
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="tw-section">
@@ -171,14 +178,28 @@ export function TweaksPanel({ screen, onScreen }: Props) {
           {screen === "next" && (
             <Section title="Tabs">
               <Segmented
-                label="Bars per line"
-                value={tweaks.tabsCols}
+                label="Style"
+                value={tweaks.tabsStyle}
                 options={[
-                  ["1", "One"],
-                  ["2", "Two"],
+                  ["numbered", "Numbered"],
+                  ["rows", "Chart rows"],
+                  ["prompter", "Teleprompter"],
+                  ["next", "Up next"],
                 ]}
-                onChange={(tabsCols) => setTweaks({ tabsCols })}
+                onChange={(tabsStyle) => setTweaks({ tabsStyle })}
               />
+              <p className="tw-note">{TAB_NOTES[tweaks.tabsStyle]}</p>
+              {tweaks.tabsStyle === "numbered" && (
+                <Segmented
+                  label="Bars per line"
+                  value={tweaks.tabsCols}
+                  options={[
+                    ["1", "One"],
+                    ["2", "Two"],
+                  ]}
+                  onChange={(tabsCols) => setTweaks({ tabsCols })}
+                />
+              )}
               <Segmented
                 label="Panel width"
                 value={tweaks.tabsWidth}
@@ -189,6 +210,7 @@ export function TweaksPanel({ screen, onScreen }: Props) {
                 ]}
                 onChange={(tabsWidth) => setTweaks({ tabsWidth })}
               />
+              {tweaks.tabsStyle !== "next" && (
               <Segmented
                 label="Panel height"
                 value={tweaks.tabsHeight}
@@ -198,6 +220,8 @@ export function TweaksPanel({ screen, onScreen }: Props) {
                 ]}
                 onChange={(tabsHeight) => setTweaks({ tabsHeight })}
               />
+              )}
+              {tweaks.tabsStyle === "numbered" && (
               <Segmented
                 label="Current bar"
                 value={tweaks.tabsNow}
@@ -207,6 +231,7 @@ export function TweaksPanel({ screen, onScreen }: Props) {
                 ]}
                 onChange={(tabsNow) => setTweaks({ tabsNow })}
               />
+              )}
             </Section>
           )}
 

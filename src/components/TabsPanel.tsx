@@ -3,6 +3,7 @@ import chords from "../data/chords.json";
 import { chartName, type Quality } from "../music";
 import { loadLyrics } from "../lyrics";
 import { Panel } from "./KeyPanels";
+import { subscribe, tweaks } from "../tweaks";
 
 type ChartChord = { beat: number; root: string; q: Quality };
 type Chart = { source: "written" | "derived"; bpm: number; beats: number; unit: number; measures: ChartChord[][] };
@@ -35,6 +36,9 @@ export function TabsPanel({ songId, open, onToggle, bar, playing, matched, onPla
   const chart = chartFor(songId)!;
   const [lyrics, setLyrics] = useState<string[] | null | undefined>(undefined);
   const body = useRef<HTMLOListElement>(null);
+  const [style, setStyle] = useState(tweaks.tabsStyle);
+  useEffect(() => subscribe(() => setStyle(tweaks.tabsStyle)), []);
+  const centred = style === "prompter";
 
   useEffect(() => {
     let live = true;
@@ -45,17 +49,20 @@ export function TabsPanel({ songId, open, onToggle, bar, playing, matched, onPla
     };
   }, [songId]);
 
-  // Keep the current bar in view while playing.
+  // Keep the current bar in view while playing. The teleprompter keeps it
+  // in the middle all the time.
   useEffect(() => {
-    if (!playing || !body.current) return;
+    if ((!playing && !centred) || !body.current) return;
     const el = body.current.children[bar] as HTMLElement | undefined;
     if (!el) return;
     const box = body.current.getBoundingClientRect();
     const r = el.getBoundingClientRect();
-    if (r.top < box.top + 40 || r.bottom > box.bottom - 40) {
+    if (centred) {
+      body.current.scrollBy({ top: r.top + r.height / 2 - (box.top + box.height / 2), behavior: "smooth" });
+    } else if (r.top < box.top + 40 || r.bottom > box.bottom - 40) {
       body.current.scrollBy({ top: r.top - box.top - box.height / 3, behavior: "smooth" });
     }
-  }, [bar, playing]);
+  }, [bar, playing, centred, open]);
 
   const rows = useMemo(() => chart.measures, [chart]);
   const done = matched.size;
@@ -89,7 +96,12 @@ export function TabsPanel({ songId, open, onToggle, bar, playing, matched, onPla
       </p>
       <ol className="tabs__bars" ref={body}>
         {rows.map((m, i) => (
-          <li key={i}>
+          <li
+            key={i}
+            // how far from the current bar: the teleprompter fades by it, up next shows 0–3
+            data-off={Math.abs(i - bar) <= 6 ? i - bar : undefined}
+            style={{ ["--d" as string]: Math.min(Math.abs(i - bar), 5) }}
+          >
             <button
               type="button"
               className="bar"

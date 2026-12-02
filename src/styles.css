@@ -1010,13 +1010,16 @@ button {
   gap: 8px;
 }
 
+/* the switches sit straight on the picture, no box */
 .settings {
   display: flex;
   align-items: center;
-  gap: 2px;
-  padding: 3px 6px;
-  border-radius: var(--r-pill);
-  background: var(--veil-strong);
+  gap: 4px;
+  margin-left: 6px;
+}
+
+.app:is([data-camera], [data-standin]) .switch {
+  text-shadow: var(--lift);
 }
 
 .switch {
@@ -1502,23 +1505,137 @@ button {
 }
 
 /* current bar: the number is circled, the chord goes white */
-[data-tabs-now="number"] .bar[data-now] .bar__n {
+[data-tabs-style="numbered"][data-tabs-now="number"] .bar[data-now] .bar__n {
   background: var(--sheet);
   color: var(--ink);
   font-weight: 600;
 }
 
-[data-tabs-now="number"] .bar[data-now] .bar__chords {
+[data-tabs-style="numbered"][data-tabs-now="number"] .bar[data-now] .bar__chords {
   color: var(--white);
 }
 
 /* or: the whole row lights up */
-[data-tabs-now="row"] .bar[data-now] {
+[data-tabs-style="numbered"][data-tabs-now="row"] .bar[data-now] {
   background: var(--sheet);
 }
 
-[data-tabs-now="row"] .bar[data-now] :is(.bar__chords, .bar__words, .bar__n) {
+[data-tabs-style="numbered"][data-tabs-now="row"] .bar[data-now] :is(.bar__chords, .bar__words, .bar__n) {
   color: var(--ink);
+}
+
+/* tabs style: chart rows. Four bars to a line, the line's first bar
+   number in the margin, as on a printed chord chart */
+[data-tabs-style="rows"] .tabs__bars {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px 2px;
+  padding-left: 30px;
+}
+
+[data-tabs-style="rows"] .tabs__bars li {
+  position: relative;
+}
+
+[data-tabs-style="rows"] .bar {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 4px 6px;
+}
+
+[data-tabs-style="rows"] .bar__n {
+  position: absolute;
+  top: 7px;
+  left: -30px;
+  justify-self: auto;
+}
+
+[data-tabs-style="rows"] li:not(:nth-child(4n + 1)) .bar__n {
+  display: none;
+}
+
+[data-tabs-style="rows"] .bar__chords {
+  gap: 0 5px;
+  font-size: 14px;
+}
+
+[data-tabs-style="rows"] .bar__words {
+  grid-column: 1;
+}
+
+[data-tabs-style="rows"] .bar[data-now] {
+  background: rgba(228, 211, 251, 0.2);
+}
+
+[data-tabs-style="rows"] .bar[data-now] .bar__chords {
+  color: var(--white);
+}
+
+/* tabs style: teleprompter. One bar a line; the current one big in the
+   middle, the rest fading with distance like the song list */
+[data-tabs-style="prompter"] .tabs__bars {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  padding-block: 45%;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+  mask-image: linear-gradient(transparent, #000 22%, #000 78%, transparent);
+}
+
+[data-tabs-style="prompter"] .tabs__bars li {
+  opacity: calc(1 - var(--d, 5) * 0.17);
+  transition: opacity 240ms var(--ease-out);
+}
+
+[data-tabs-style="prompter"] .bar__chords {
+  transition: font-size 240ms var(--ease-out), color 240ms var(--ease-out);
+}
+
+[data-tabs-style="prompter"] li[data-off="0"] .bar__chords {
+  font-size: var(--t-2xl);
+  color: var(--white);
+}
+
+[data-tabs-style="prompter"] li[data-off="0"] .bar__n {
+  color: var(--sheet);
+  font-weight: 600;
+}
+
+/* tabs style: up next. A small card with this bar and the next three */
+[data-tabs-style="next"] .panel--tabs[data-open] {
+  height: auto;
+}
+
+[data-tabs-style="next"] .tabs__note {
+  display: none;
+}
+
+[data-tabs-style="next"] .tabs__bars {
+  grid-template-columns: minmax(0, 1fr);
+  flex: none;
+  gap: 0;
+  overflow: hidden;
+}
+
+[data-tabs-style="next"] .tabs__bars li {
+  display: none;
+}
+
+[data-tabs-style="next"] .tabs__bars li:is([data-off="0"], [data-off="1"], [data-off="2"], [data-off="3"]) {
+  display: block;
+  opacity: calc(1 - var(--d, 0) * 0.2);
+}
+
+[data-tabs-style="next"] li[data-off="0"] .bar {
+  padding-block: 8px;
+}
+
+[data-tabs-style="next"] li[data-off="0"] .bar__chords {
+  font-size: var(--t-2xl);
+  color: var(--white);
+}
+
+[data-tabs-style="next"] li[data-off="0"] .bar__n {
+  color: var(--sheet);
+  font-weight: 600;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1791,6 +1908,13 @@ button {
   display: grid;
   gap: 6px;
   margin-bottom: 12px;
+}
+
+.tw-note {
+  margin: -4px 0 12px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.66);
 }
 
 .tw-label {

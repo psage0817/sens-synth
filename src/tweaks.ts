@@ -10,7 +10,8 @@ export type Tweaks = {
   weight: "400" | "500" | "600" | "700"; // big headline weight
   gateKey: "outline" | "tiles"; // the A–G hands on the camera screen
   scratch: "underline" | "outline"; // "start from scratch" link style
-  tabsCols: "1" | "2"; // bars per line in the tabs
+  tabsStyle: "numbered" | "rows" | "prompter" | "next"; // how the tabs are laid out
+  tabsCols: "1" | "2"; // bars per line in the tabs (numbered style)
   tabsWidth: "s" | "m" | "l";
   tabsHeight: "tall" | "short";
   tabsNow: "number" | "row"; // how the current bar is marked
@@ -26,6 +27,7 @@ export const DEFAULTS: Tweaks = {
   weight: "500",
   gateKey: "outline",
   scratch: "underline",
+  tabsStyle: "numbered",
   tabsCols: "2",
   tabsWidth: "m",
   tabsHeight: "tall",
@@ -72,6 +74,7 @@ export function applyCss() {
   root.dataset.align = tweaks.align;
   root.dataset.gateKey = tweaks.gateKey;
   root.dataset.scratch = tweaks.scratch;
+  root.dataset.tabsStyle = tweaks.tabsStyle;
   root.dataset.tabsCols = tweaks.tabsCols;
   root.dataset.tabsWidth = tweaks.tabsWidth;
   root.dataset.tabsHeight = tweaks.tabsHeight;
