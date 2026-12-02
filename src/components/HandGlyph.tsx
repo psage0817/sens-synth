@@ -32,12 +32,13 @@ export const QualityGlyph = ({ q, label, mirror }: { q: Quality; label: string; 
   <Tile name={QUALITY_HAND[q]} label={label} mirror={mirror} />
 );
 
-export const TiltGlyph = ({ acc, mirror }: { acc: Accidental; mirror?: boolean }) => {
+/** The current chord shape, tilted: flat and sharp add to whatever shape you hold. */
+export const TiltGlyph = ({ acc, q = "maj", mirror }: { acc: Accidental; q?: Quality; mirror?: boolean }) => {
   const turn = acc === "flat" ? -22 : acc === "sharp" ? 22 : 0;
   return (
-    <span className="glyph glyph--tilt" role="img" aria-label={`Hand tilted for ${acc}`}>
+    <span className="glyph glyph--tilt" role="img" aria-label={`Your chord-type hand tilted for ${acc}`}>
       <img
-        src={src("B")}
+        src={src(QUALITY_HAND[q])}
         alt=""
         draggable={false}
         style={{ transform: `${mirror ? "scaleX(-1) " : ""}rotate(${mirror ? -turn : turn}deg) scale(0.8)` }}

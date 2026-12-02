@@ -105,7 +105,7 @@ export function ModifierKey(props: {
           </li>
         ))}
       </ul>
-      <h3 className="panel__sub">Flat or sharp: tilt your hand</h3>
+      <h3 className="panel__sub">Flat or sharp: tilt that same hand</h3>
       <div className="tilt-row" role="group" aria-label="Flat or sharp">
         {(["flat", "natural", "sharp"] as const).map((a) => (
           <button
@@ -115,7 +115,7 @@ export function ModifierKey(props: {
             aria-pressed={props.acc === a}
             onClick={() => props.onAcc(a)}
           >
-            <TiltGlyph acc={a} mirror={props.mirror} />
+            <TiltGlyph acc={a} q={props.quality} mirror={props.mirror} />
             <span>{a === "flat" ? "Flat ♭" : a === "sharp" ? "Sharp ♯" : "Natural"}</span>
           </button>
         ))}

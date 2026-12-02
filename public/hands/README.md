@@ -8,4 +8,4 @@ http://www.wpclipart.com/legal.htm). Downloaded unchanged from
 Used in the app:
 - Letters A–G: the ASL key.
 - Chord types: S (fist) = major, D (one finger up) = minor, V = 7th, W = maj7, B (four fingers up) = sus4.
-- Flat / natural / sharp: B, tilted.
+- Flat / natural / sharp: the selected chord-type drawing, tilted.

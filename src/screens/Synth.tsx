@@ -304,7 +304,8 @@ export function Synth({ video, songIndex, onBack }: Props) {
               open hand sus4.
             </li>
             <li>
-              <strong>Tilt that hand</strong> to the left for flat, to the right for sharp. Mixed up? “Letters: left hand” at the
+              <strong>Tilt that same hand</strong> to the left for flat, to the right for sharp, while keeping its chord shape. A
+              tilted fist is a flat major; a tilted open hand is a flat sus4. Mixed up? “Letters: left hand” at the
               top switches which hand does what.
             </li>
             <li>
