@@ -41,8 +41,9 @@ export const StackGallery = forwardRef<GalleryHandle, Props>(function StackGalle
     songs.forEach((s, i) => {
       starts.push(sheets.length);
       sheets.push({ kind: "title", song: i });
-      // One sheet per score page (about four bars each).
-      for (let k = 0; k < Math.round(s.bars / 4); k++) sheets.push({ kind: "page" });
+      // Sheets in proportion to the song's length (one per ~six bars keeps
+      // the stacks light now that there are many songs).
+      for (let k = 0; k < Math.round(s.bars / 6); k++) sheets.push({ kind: "page" });
     });
     for (let i = 0; i < PAD_AFTER; i++) sheets.push({ kind: "page" });
     return { sheets, starts };

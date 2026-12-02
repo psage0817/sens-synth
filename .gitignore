@@ -1,3 +1,7 @@
 node_modules
 dist
 .impeccable/hook.cache.json
+# The group's score files hold the arrangements and song lyrics: keep them
+# on your own computer. The app reads lyrics from them when they're present.
+public/scores/*.mscx
+public/scores/*.mscz

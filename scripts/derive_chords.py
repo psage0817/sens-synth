@@ -9,16 +9,20 @@ from fractions import Fraction as F
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SONGS = {
-    "put-your-records-on": "put-your-records-on.mscx",
-    "ano-yume-wo-nazotte": "ano-yume-wo-nazotte.mscx",
-    "the-cure": "the-cure.mscx",
-    "one-of-these-nights": "one-of-these-nights.mscx",
-}
+SONGS = {sid: f"{sid}.mscx" for sid in [
+    # 2026–27
+    "put-your-records-on", "ano-yume-wo-nazotte", "the-cure", "one-of-these-nights",
+    # 2025–26
+    "cruel-angels-thesis", "drag-path-x-let-down", "everytime", "for-good", "free",
+    "is-this-what-love-is", "ishas-song", "leave-the-door-open", "lover-girl",
+    "michi-teyu-ku", "nightingale-lane", "perfect-man", "vodka-cranberry", "your-idol",
+]}
 DUR = {"whole": F(1), "half": F(1, 2), "quarter": F(1, 4), "eighth": F(1, 8), "16th": F(1, 16),
        "32nd": F(1, 32), "64th": F(1, 64), "breve": F(2)}
 SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 FLAT = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
+# no sharps or flats in the key: spell black keys the way they're usually written
+NEUTRAL = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
 QUAL = {"maj": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "maj7": (0, 4, 7, 11), "sus4": (0, 5, 7)}
 # MuseScore tonal pitch class -> name
 TPC = {i: n for i, n in zip(range(6, 27), ["Fb","Cb","Gb","Db","Ab","Eb","Bb","F","C","G","D","A","E","B","F#","C#","G#","D#","A#","E#","B#"])}
@@ -85,7 +89,7 @@ def derive(path):
     keysig = None
     for k in sc.iter("KeySig"):
         keysig = int(k.findtext("concertKey") or k.findtext("accidental") or 0); break
-    names = FLAT if (keysig or 0) < 0 else SHARP
+    names = FLAT if (keysig or 0) < 0 else SHARP if (keysig or 0) > 0 else NEUTRAL
     # time signature + tempo
     ts = next(sc.iter("TimeSig"), None)
     num, den = (int(ts.findtext("sigN")), int(ts.findtext("sigD"))) if ts is not None else (4, 4)

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CONCERT, SONGS } from "../songs";
+import { SEASONS, SONGS } from "../songs";
 import { LetterKey, ModifierKey } from "../components/KeyPanels";
 import { TabsPanel, chartFor, chordsInForce } from "../components/TabsPanel";
 import { Overlay, type OverlayHandle } from "../components/Overlay";
@@ -381,7 +381,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
         <h1>{song ? song.title : "Free play"}</h1>
         {song && <p className="synth__artist">{song.original}</p>}
         <p className="synth__group">
-          Sensasians {CONCERT.term.replace("Fall 20", "F")}
+          {song ? (song.event ? `Sensasians · ${song.event}` : SEASONS[song.season].short) : SEASONS["2026–27"].short}
         </p>
       </header>
 

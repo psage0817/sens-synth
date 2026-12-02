@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CONCERT, SONGS } from "../songs";
+import { SEASONS, SONGS } from "../songs";
 import { createScroller } from "../scroller";
 import { StackGallery, type GalleryHandle } from "../components/StackGallery";
 import { ListGallery, LIST_ITEM_H } from "../components/ListGallery";
@@ -81,6 +81,8 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     const row = el?.closest("ol");
     if (el && row && row.scrollWidth > row.clientWidth) {
       row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: reduced() ? "auto" : "smooth" });
+    } else if (el && row && row.scrollHeight > row.clientHeight) {
+      row.scrollTo({ top: el.offsetTop - (row.clientHeight - el.offsetHeight) / 2, behavior: reduced() ? "auto" : "smooth" });
     }
   }, [active]);
 
@@ -247,6 +249,9 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     };
   }, [video, gallery]);
 
+  // the concert label follows the song you're on
+  const season = SEASONS[SONGS[active].season];
+
   const [hintLong, hintShort] = !video
     ? ["Drag, scroll or use the arrow keys to browse · Click a song to pick it", "Drag to browse, tap to pick"]
     : handSeen
@@ -261,13 +266,13 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
           (or, start from scratch)
         </button>
         <p className="picker__concert">
-          {CONCERT.term} · {CONCERT.name}
+          {season.term} · {season.name}
         </p>
       </header>
 
       <section className="concert" aria-label="Concert">
-        <p className="concert__term">{CONCERT.term}</p>
-        <p className="concert__name">{CONCERT.name}</p>
+        <p className="concert__term">{season.term}</p>
+        <p className="concert__name">{season.name}</p>
       </section>
 
       {gallery === "stacks" ? (

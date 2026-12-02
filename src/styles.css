@@ -338,7 +338,7 @@ button {
 .sidebar {
   position: absolute;
   left: var(--edge);
-  top: 34%;
+  top: calc(34% - 18px);
   z-index: 3;
   width: min(250px, 24vw);
 }
@@ -349,6 +349,16 @@ button {
   list-style: none;
   display: grid;
   gap: 4px;
+  /* many songs: the list scrolls, keeping the current one in view */
+  max-height: calc(100vh - 34vh - 110px);
+  padding-block: 18px;
+  overflow-y: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
+}
+
+.sidebar ol::-webkit-scrollbar {
+  display: none;
 }
 
 .sidebar button {
@@ -510,13 +520,23 @@ button {
 .list-stage {
   position: absolute;
   left: var(--edge);
-  top: 46%;
+  top: 124px;
+  bottom: 84px;
   z-index: 3;
-  width: min(440px, 46vw);
+  width: min(460px, 48vw);
+  overflow: hidden;
+  /* the list fades out above and below instead of running under the labels */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 56px, #000 calc(100% - 56px), transparent 100%);
+  padding-left: 8px;
+  margin-left: -8px;
 }
 
 .list-track {
-  position: relative;
+  position: absolute;
+  left: 8px;
+  right: 0;
+  /* the selected song sits here, as before */
+  top: calc(46vh - 124px);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1509,6 +1529,9 @@ button {
     width: 100%;
   }
   .sidebar ol {
+    max-height: none;
+    padding-block: 0;
+    mask-image: none;
     display: flex;
     gap: 6px;
     overflow-x: auto;
@@ -1542,8 +1565,11 @@ button {
     transform: rotateX(var(--tilt-x, -30deg)) rotateY(var(--tilt-y, -50deg)) scale3d(0.56, 0.56, 0.56);
   }
   .list-stage {
-    top: 52%;
-    width: calc(100% - 2 * var(--edge));
+    top: 150px;
+    width: calc(100% - 2 * var(--edge) + 8px);
+  }
+  .list-track {
+    top: calc(50vh - 150px);
   }
   .hint {
     left: var(--edge);

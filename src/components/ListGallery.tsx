@@ -83,7 +83,7 @@ export const ListGallery = forwardRef<GalleryHandle, Props>(function ListGallery
               <span className="list-item__text">
                 <span className="list-item__title">{s.title}</span>
                 <span className="list-item__sub">
-                  {s.original} · arr. {s.arranger}
+                  {s.original} · arr. {s.arranger} · {s.event ?? s.season}
                 </span>
               </span>
             </button>
