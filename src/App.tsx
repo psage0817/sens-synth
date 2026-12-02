@@ -92,12 +92,13 @@ export function App() {
           <ol className="gate__key" aria-label="The ASL key: letters A to G">
             {LETTERS.map((l) => (
               <li key={l}>
-                {/* the drawing is a mask, so it takes the band's lilac */}
+                {/* the drawing is a mask, so it takes the band's lilac. The URL is
+                    made absolute: a relative one would resolve against the stylesheet. */}
                 <span
                   className="gate__hand"
                   role="img"
                   aria-label={`ASL letter ${l}`}
-                  style={{ ["--hand" as string]: `url(${import.meta.env.BASE_URL}hands/${l}.svg)` }}
+                  style={{ ["--hand" as string]: `url(${new URL(`${import.meta.env.BASE_URL}hands/${l}.svg`, document.baseURI).href})` }}
                 />
                 <span className="gate__letter">{l}</span>
               </li>
