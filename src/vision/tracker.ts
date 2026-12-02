@@ -86,7 +86,9 @@ export function track(video: HTMLVideoElement, onFrame: (f: Frame) => void): () 
     lastVideoTime = video.currentTime;
     const t = performance.now();
     const h = handModel.detectForVideo(video, t);
-    if (tick++ % 2 === 0) {
+    // the face only places the panda ears and nose, which are smoothed, so
+    // every third frame is plenty and leaves more time for the hands
+    if (tick++ % 3 === 0) {
       const f = faceModel.detectForVideo(video, t);
       face = f.faceLandmarks[0] ? toScreen(video, f.faceLandmarks[0]) : null;
     }

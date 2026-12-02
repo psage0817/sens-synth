@@ -13,7 +13,7 @@ const src = (name: string) => `${import.meta.env.BASE_URL}hands/${name}.svg`;
 const STEPS = [
   { hand: "D", title: "Move", body: "Your hand moves the ring on screen." },
   { hand: "F", title: "Pinch to click", body: "Touch your thumb and index finger together over a song or button." },
-  { hand: "V", title: "Swipe two fingers", body: "Hold up two fingers and swipe up or down to move one song, or pinch the arrow buttons." },
+  { hand: "V", title: "Swipe two fingers", body: "Raise two fingers and swipe up or down to move one song. Curl them before swiping again, like lifting off a phone. Or pinch the arrows." },
 ];
 
 /**

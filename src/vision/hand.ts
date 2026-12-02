@@ -91,9 +91,16 @@ export function createHandPointer() {
   // than fingertips) from raw camera frames, in palm lengths so distance from
   // the camera doesn't matter. Two fingers keep swipe mode on for a moment,
   // so a blurry frame mid-swipe doesn't cancel it.
+  //
+  // One swipe per raise: like lifting a finger off a phone, the fingers have
+  // to curl (or the hand drop out of view) before the next swipe counts, so
+  // bringing the hand back can never read as a swipe the other way.
   let swipeModeUntil = 0;
   const swipeBuf: { t: number; y: number }[] = [];
-  let lastSwipe = { t: -1e9, dir: 0 };
+  let armed = false; // this raise of two fingers can still swipe
+  let canArm = true; // fingers have been down long enough to arm again
+  let downSince: number | null = null;
+  let lastSwipeAt = -1e9;
 
   return {
     state,
@@ -103,6 +110,8 @@ export function createHandPointer() {
         if (++lost > 6) {
           Object.assign(state, { present: false, pointing: false, pressing: false, twoUp: false, ready: false, dwell: 0, swiping: false });
           swipeBuf.length = 0;
+          canArm = true; // hand left the view: that counts as lifting
+          armed = false;
           pointingVotes = twoVotes = closeVotes = 0;
           target = null;
           fx.reset();
@@ -158,21 +167,31 @@ export function createHandPointer() {
       if (twoVotes <= -2) state.twoUp = false;
       if (state.twoUp || twoNow) lastTwoUp = t;
 
-      if (twoNow) swipeModeUntil = t + 450;
+      if (twoNow) {
+        swipeModeUntil = t + 450;
+        downSince = null;
+        if (canArm) {
+          armed = true;
+          canArm = false;
+          swipeBuf.length = 0;
+        }
+      } else {
+        downSince ??= t;
+        // fingers curled for a moment (longer than a blurry frame): ready again
+        if (t - downSince > 250) canArm = true;
+      }
       state.swiping = t < swipeModeUntil && state.age > 400;
-      if (state.swiping) {
+      if (state.swiping && armed) {
         const y = hand[9].y / palm; // middle knuckle, in palm lengths
         swipeBuf.push({ t, y });
         while (swipeBuf.length > 2 && t - swipeBuf[0].t > 320) swipeBuf.shift();
         const moved = swipeBuf[0].y - y; // positive = hand moved up
         const secs = Math.max((t - swipeBuf[0].t) / 1000, 1 / 60);
         const speed = Math.abs(moved) / secs;
-        const dir = Math.sign(moved);
-        // the hand drifting back after a swipe only counts if it's clearly faster
-        const returning = dir === -lastSwipe.dir && t - lastSwipe.t < 1100 && speed < 5;
-        if (Math.abs(moved) > 0.5 && speed > 2.2 && t - lastSwipe.t > 330 && !returning) {
-          state.swipe = dir;
-          lastSwipe = { t, dir };
+        if (Math.abs(moved) > 0.5 && speed > 2.2 && t - lastSwipeAt > 300) {
+          state.swipe = Math.sign(moved);
+          lastSwipeAt = t;
+          armed = false; // curl the fingers before the next one
           swipeBuf.length = 0;
         }
       } else swipeBuf.length = 0;
