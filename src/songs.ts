@@ -58,6 +58,8 @@ export const SONGS: Song[] = [
   { id: "perfect-man", title: "Perfect Man", original: "Shinhwa", arranger: "Sophia Lu", bpm: 105, bars: 88, season: "2025–26", concert: "spring-2026" },
   { id: "ishas-song", title: "Isha's Song", original: "Eason Chan", arranger: "Josh Cheng", bpm: 75, bars: 85, season: "2025–26", concert: "spring-2026" },
   { id: "michi-teyu-ku", title: "Michi Teyu Ku", original: "Fujii Kaze", arranger: "Travis Kuo & Kiki Sakano", bpm: 75, bars: 89, season: "2025–26", concert: "spring-2026" },
+  { id: "for-good", title: "For Good", original: "Stephen Schwartz", arranger: "Travis Kuo", bpm: 72, bars: 50, season: "2025–26", concert: "spring-2026", note: "Senior song" },
+  { id: "nightingale-lane", title: "Nightingale Lane", original: "RAYE", arranger: "Josh Cheng, Travis Kuo & Kiki Sakano", bpm: 126, bars: 185, season: "2025–26", concert: "spring-2026" },
   // ICCA 2026
   { id: "drag-path-x-let-down", title: "Drag Path x Let Down", original: "Twenty One Pilots, Radiohead", arranger: "Sophia Lu", bpm: 112, bars: 113, season: "2025–26", concert: "icca-2026" },
   { id: "is-this-what-love-is", title: "Is This What Love Is?", original: "Wasia Project", arranger: "Josh Cheng & Travis Kuo", bpm: 86, bars: 83, season: "2025–26", concert: "icca-2026" },
@@ -67,7 +69,4 @@ export const SONGS: Song[] = [
   { id: "free", title: "Free", original: "KPop Demon Hunters", arranger: "Travis Kuo & Ritvick", bpm: 68, bars: 53, season: "2025–26", concert: "fall-2025" },
   { id: "lover-girl", title: "Lover Girl", original: "Laufey", arranger: "Travis Kuo", bpm: 168, bars: 118, season: "2025–26", concert: "fall-2025" },
   { id: "your-idol", title: "Your Idol", original: "Saja Boys (KPop Demon Hunters)", arranger: "Travis Kuo", bpm: 90, bars: 61, season: "2025–26", concert: "fall-2025" },
-  // 2025–26, concert not recorded
-  { id: "for-good", title: "For Good", original: "Stephen Schwartz", arranger: "Travis Kuo", bpm: 72, bars: 50, season: "2025–26", note: "Senior song" },
-  { id: "nightingale-lane", title: "Nightingale Lane", original: "RAYE", arranger: "Josh Cheng, Travis Kuo & Kiki Sakano", bpm: 126, bars: 185, season: "2025–26" },
 ];
