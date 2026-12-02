@@ -60,6 +60,13 @@ export function createScroller(count: number, reducedMotion: () => boolean) {
       target = clampIdx(p + v * 0.22);
       if (reducedMotion()) v = 0;
     },
+    /** Let go mid-flick with a velocity (songs per second): coast, then settle. */
+    fling(velocity: number) {
+      dragging = false;
+      v = reducedMotion() ? 0 : velocity;
+      // coast distance grows with the flick, like a phone list
+      target = clampIdx(p + velocity * 0.25);
+    },
     go(index: number) {
       dragging = false;
       target = clampIdx(index);
