@@ -1,4 +1,5 @@
 import type { TrackedHand } from "./vision/tracker";
+import { isFingerHeart } from "./vision/fingerHeart";
 
 // Easter eggs.
 //  - Two-hand heart (index tips touching above, thumb tips touching below):
@@ -48,24 +49,11 @@ export function heartWatcher(holdMs = 450, breakMs = 500) {
   };
 }
 
-/**
- * The finger heart: thumb tip crossed over the bent index finger, the other
- * three fingers curled. Returns where the top of the heart is, or null.
- * The thumb meets the index below its tip, so it never reads as a pinch.
- */
+/** Where the top of a finger heart is, or null if this hand isn't making one. */
 export function fingerHeartAt(h: { x: number; y: number }[]): { x: number; y: number } | null {
+  if (!isFingerHeart(h)) return null;
   const palm = d(h[0], h[9]) || 1;
-  const folded = (pip: number, tip: number) => d(h[tip], h[0]) < d(h[pip], h[0]);
-  if (!folded(10, 12) || !folded(14, 16) || !folded(18, 20)) return null;
-  // index bent but reaching forward, not curled into the palm (that's a fist)
-  if (d(h[8], h[0]) < d(h[6], h[0]) * 0.95) return null;
-  const crossing = Math.min(d(h[4], h[6]), d(h[4], h[7])) / palm;
-  // the thumb crosses the index below its tip (in a pinch it meets the tip)
-  if (crossing > 0.32 || d(h[4], h[7]) >= d(h[4], h[8])) return null;
-  // the top of the heart: just above where thumb and index cross
-  const cx = (h[4].x + h[7].x) / 2;
-  const cy = Math.min(h[4].y, h[7].y, h[8].y);
-  return { x: cx, y: cy - palm * 0.25 };
+  return { x: (h[4].x + h[8].x) / 2, y: Math.min(h[4].y, h[8].y, h[7].y) - palm * 0.3 };
 }
 
 /** Watches one hand for a held finger heart and floats a bubble every so often. */
@@ -114,9 +102,9 @@ export function floatBubble(x: number, y: number) {
 }
 
 /**
- * Sens logos rain down from the top, bounce off the sides, the floor and
- * each other and roll to a stop. They stay until stop() is called, then
- * fade. Plain physics on a few dozen discs.
+ * Sens logos rain down from the top while the heart is held, faster and
+ * faster, bouncing off the sides, the floor and each other and piling up
+ * until they fill the screen. stop() (the heart broken) fades them all out.
  */
 export function rainPandas(): { stop(): void } {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -127,13 +115,17 @@ export function rainPandas(): { stop(): void } {
 
   const W = innerWidth;
   const H = innerHeight;
-  const n = reduced ? 12 : Math.round(Math.min(34, 16 + W / 90));
-  const GRAVITY = reduced ? 0 : 450; // px/s², gentle so the fall reads (~2 s top to bottom)
-  // they stay until stop() (the heart is broken); a minute at most
-  let stopAt = 60;
-  type Disc = { el: HTMLImageElement; x: number; y: number; vx: number; vy: number; r: number; a: number; born: number };
+  const GRAVITY = 450; // px/s², gentle so the fall reads
+  const MAX = reduced ? 40 : 420;
+  type Disc = { el: HTMLImageElement; x: number; y: number; vx: number; vy: number; r: number; a: number; age: number };
   const discs: Disc[] = [];
-  for (let i = 0; i < n; i++) {
+  let area = 0;
+  let spawnDebt = 0;
+  let t = 0;
+  let stopAt = Infinity;
+  let last = performance.now();
+
+  const spawn = () => {
     const el = document.createElement("img");
     el.src = `${import.meta.env.BASE_URL}brand/panda.jpg`;
     el.alt = "";
@@ -141,74 +133,87 @@ export function rainPandas(): { stop(): void } {
     el.style.width = el.style.height = `${r * 2}px`;
     el.style.opacity = "0";
     layer.appendChild(el);
-    discs.push({
-      el,
-      r,
-      x: r + Math.random() * (W - 2 * r),
-      y: -r - Math.random() * 120,
-      vx: (Math.random() - 0.5) * 260,
-      vy: reduced ? 70 + Math.random() * 40 : 40 + Math.random() * 90,
-      a: Math.random() * 360,
-      born: Math.random() * 1.5, // they arrive over a second and a half
-    });
-  }
+    discs.push({ el, r, x: r + Math.random() * (W - 2 * r), y: -r - Math.random() * 60, vx: (Math.random() - 0.5) * 220, vy: 40 + Math.random() * 80, a: Math.random() * 360, age: 0 });
+    area += Math.PI * r * r;
+  };
 
-  let t = 0;
-  let last = performance.now();
   const step = (now: number) => {
     const dt = Math.min((now - last) / 1000, 1 / 30);
     last = now;
     t += dt;
-    const live = discs.filter((d) => t >= d.born);
-    for (const d of live) {
+    // pour faster the longer the heart is held; stop once the screen is full
+    const full = area > W * H * 0.82 || discs.length >= MAX;
+    if (t < stopAt && !full) {
+      const rate = reduced ? 3 : Math.min(16, 5 + t * 1.1); // pandas per second
+      spawnDebt += rate * dt;
+      while (spawnDebt >= 1) (spawn(), spawnDebt--);
+    }
+
+    for (const d of discs) {
+      d.age += dt;
       d.vy += GRAVITY * dt;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
-      if (!reduced) {
-        // walls and floor: bounce, losing a little each time
-        if (d.x < d.r) (d.x = d.r), (d.vx = Math.abs(d.vx) * 0.78);
-        if (d.x > W - d.r) (d.x = W - d.r), (d.vx = -Math.abs(d.vx) * 0.78);
+    }
+    // a few passes so piles settle instead of sinking into each other
+    for (let pass = 0; pass < 3; pass++) {
+      for (const d of discs) {
+        if (d.x < d.r) (d.x = d.r), (d.vx = Math.abs(d.vx) * 0.7);
+        if (d.x > W - d.r) (d.x = W - d.r), (d.vx = -Math.abs(d.vx) * 0.7);
         if (d.y > H - d.r) {
           d.y = H - d.r;
-          d.vy = -Math.abs(d.vy) * 0.62;
-          d.vx *= 0.92; // floor friction
-          if (Math.abs(d.vy) < 40) d.vy = 0;
+          d.vy = d.vy > 60 ? -d.vy * 0.5 : 0;
+          d.vx *= 0.94;
         }
       }
-      d.a += (d.vx * dt * 180) / (Math.PI * d.r); // roll with the sideways motion
-    }
-    if (!reduced) {
-      // discs knock into each other
-      for (let i = 0; i < live.length; i++)
-        for (let j = i + 1; j < live.length; j++) {
-          const p = live[i];
-          const q = live[j];
-          const dx = q.x - p.x;
-          const dy = q.y - p.y;
-          const dist = Math.hypot(dx, dy);
-          const min = p.r + q.r;
-          if (dist === 0 || dist >= min) continue;
-          const nx = dx / dist;
-          const ny = dy / dist;
-          const push = (min - dist) / 2;
-          p.x -= nx * push;
-          p.y -= ny * push;
-          q.x += nx * push;
-          q.y += ny * push;
-          const rel = (q.vx - p.vx) * nx + (q.vy - p.vy) * ny;
-          if (rel < 0) {
-            const imp = -(1 + 0.55) * rel * 0.5;
-            p.vx -= imp * nx;
-            p.vy -= imp * ny;
-            q.vx += imp * nx;
-            q.vy += imp * ny;
+      // only check pandas that share or neighbour a grid cell
+      const CELL = 90;
+      const grid = new Map<number, number[]>();
+      discs.forEach((dd, i) => {
+        const key = Math.floor(dd.x / CELL) * 4096 + Math.floor(dd.y / CELL + 64);
+        (grid.get(key) ?? grid.set(key, []).get(key)!).push(i);
+      });
+      for (let i = 0; i < discs.length; i++) {
+        const p = discs[i];
+        const cx = Math.floor(p.x / CELL);
+        const cy = Math.floor(p.y / CELL + 64);
+        for (let ox = -1; ox <= 1; ox++)
+          for (let oy = -1; oy <= 1; oy++) {
+            const cell = grid.get((cx + ox) * 4096 + cy + oy);
+            if (!cell) continue;
+            for (const j of cell) {
+              if (j <= i) continue;
+              const q = discs[j];
+              const dx = q.x - p.x;
+              const dy = q.y - p.y;
+              const min = p.r + q.r;
+              const dist = Math.hypot(dx, dy);
+              if (dist === 0 || dist >= min) continue;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const push = (min - dist) / 2;
+              p.x -= nx * push;
+              p.y -= ny * push;
+              q.x += nx * push;
+              q.y += ny * push;
+              const rel = (q.vx - p.vx) * nx + (q.vy - p.vy) * ny;
+              if (rel < 0) {
+                const imp = -(1 + 0.35) * rel * 0.5;
+                p.vx -= imp * nx;
+                p.vy -= imp * ny;
+                q.vx += imp * nx;
+                q.vy += imp * ny;
+              }
+            }
           }
-        }
+      }
     }
+
     const fade = t > stopAt ? Math.max(0, 1 - (t - stopAt) / 0.9) : 1;
     for (const d of discs) {
-      if (t < d.born) continue;
-      d.el.style.opacity = String(Math.min(1, (t - d.born) / 0.25) * fade);
+      d.vx *= 0.995; // a little air, so piles come to rest
+      d.a += (d.vx * dt * 180) / (Math.PI * d.r);
+      d.el.style.opacity = String(Math.min(1, d.age / 0.25) * fade);
       d.el.style.transform = `translate3d(${(d.x - d.r).toFixed(1)}px, ${(d.y - d.r).toFixed(1)}px, 0) rotate(${d.a.toFixed(1)}deg)`;
     }
     if (fade > 0) requestAnimationFrame(step);

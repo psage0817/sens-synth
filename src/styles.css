@@ -1622,7 +1622,6 @@ button {
   border-radius: 50%;
   object-fit: cover;
   will-change: transform, opacity;
-  box-shadow: 0 4px 14px rgba(20, 17, 24, 0.28);
 }
 
 /* ---------- small screens ---------------------------------------------- */
