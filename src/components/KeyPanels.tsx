@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { LETTERS, QUALITIES, type Accidental, type Letter, type Quality } from "../music";
 import { LetterGlyph, QualityGlyph, TiltGlyph } from "./HandGlyph";
 
@@ -10,10 +10,19 @@ export function Panel(props: {
   onToggle(): void;
   className?: string;
   actions?: ReactNode;
+  /** rendered inside the panel before its header (e.g. a resize handle) */
+  edge?: ReactNode;
+  style?: CSSProperties;
   children: ReactNode;
 }) {
   return (
-    <section className={`panel ${props.className ?? ""}`} data-open={props.open || undefined} aria-labelledby={`${props.id}-h`}>
+    <section
+      className={`panel ${props.className ?? ""}`}
+      data-open={props.open || undefined}
+      aria-labelledby={`${props.id}-h`}
+      style={props.style}
+    >
+      {props.edge}
       <header className="panel__head">
         <button
           type="button"

@@ -200,27 +200,6 @@ export function TweaksPanel({ screen, onScreen }: Props) {
                   onChange={(tabsCols) => setTweaks({ tabsCols })}
                 />
               )}
-              <Segmented
-                label="Panel width"
-                value={tweaks.tabsWidth}
-                options={[
-                  ["s", "Narrow"],
-                  ["m", "Medium"],
-                  ["l", "Wide"],
-                ]}
-                onChange={(tabsWidth) => setTweaks({ tabsWidth })}
-              />
-              {tweaks.tabsStyle !== "next" && (
-              <Segmented
-                label="Panel height"
-                value={tweaks.tabsHeight}
-                options={[
-                  ["tall", "Tall"],
-                  ["short", "Short"],
-                ]}
-                onChange={(tabsHeight) => setTweaks({ tabsHeight })}
-              />
-              )}
               {tweaks.tabsStyle === "numbered" && (
               <Segmented
                 label="Current bar"

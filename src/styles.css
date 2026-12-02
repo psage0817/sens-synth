@@ -1163,24 +1163,51 @@ button {
   width: 218px;
 }
 
+/* The tabs size themselves to the song (see TabsPanel): wide enough that a
+   bar's chords never stack, and only as tall as the chart. Dragging the
+   left edge sets --tabs-w by hand. */
 .panel--tabs {
-  width: min(300px, 26vw);
-}
-
-[data-tabs-width="s"] .panel--tabs {
-  width: min(250px, 22vw);
-}
-
-[data-tabs-width="l"] .panel--tabs {
-  width: min(350px, 30vw);
+  position: relative;
+  width: var(--tabs-w, 300px);
+  max-width: min(640px, 48vw);
 }
 
 .panel--tabs[data-open] {
-  height: 100%;
+  max-height: 100%;
 }
 
-[data-tabs-height="short"] .panel--tabs[data-open] {
-  height: min(100%, 480px);
+/* drag the left edge to resize, like a window */
+.tabs__resize {
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: -6px;
+  z-index: 1;
+  width: 12px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.tabs__resize::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 4px;
+  width: 4px;
+  height: 40px;
+  border-radius: var(--r-pill);
+  background: rgba(228, 211, 251, 0.35);
+  transform: translateY(-50%);
+  transition: background-color 160ms var(--ease-out), height 200ms var(--ease-out);
+}
+
+.tabs__resize:is(:hover, :focus-visible, [data-dragging])::after {
+  height: 64px;
+  background: var(--sheet);
+}
+
+.tabs__resize:focus-visible {
+  outline: none;
 }
 
 .panel__head {
@@ -1539,7 +1566,9 @@ button {
 /* tabs style: chart rows. Four bars to a line, the line's first bar
    number in the margin, as on a printed chord chart */
 [data-tabs-style="rows"] .tabs__bars {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  /* --cols and --bar-w come from TabsPanel: as many bars as fit, each as
+     wide as the song's widest bar */
+  grid-template-columns: repeat(var(--cols, 4), minmax(var(--bar-w, 0px), 1fr));
   gap: 4px 2px;
   padding-left: 30px;
 }
@@ -1560,13 +1589,17 @@ button {
   justify-self: auto;
 }
 
-[data-tabs-style="rows"] li:not(:nth-child(4n + 1)) .bar__n {
+[data-tabs-style="rows"] li:not([data-rowstart]) .bar__n {
   display: none;
 }
 
 [data-tabs-style="rows"] .bar__chords {
-  gap: 0 5px;
-  font-size: 14px;
+  /* sized to the chords, not the cell, so TabsPanel can measure them */
+  width: max-content;
+  flex-wrap: nowrap;
+  gap: 0 6px;
+  font-size: var(--t-m);
+  white-space: nowrap;
 }
 
 [data-tabs-style="rows"] .bar__words {
@@ -1832,8 +1865,12 @@ button {
   [data-tabs-style="next"] .synth__tabs {
     height: auto;
   }
-  :root[data-tabs-width] .panel--tabs {
+  .panel--tabs {
     width: min(360px, calc(100vw - 2 * var(--edge)));
+    max-width: none;
+  }
+  .tabs__resize {
+    display: none;
   }
   .synth__head {
     top: 104px;

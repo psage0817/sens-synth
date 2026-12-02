@@ -12,8 +12,6 @@ export type Tweaks = {
   scratch: "underline" | "outline"; // "start from scratch" link style
   tabsStyle: "numbered" | "rows" | "prompter" | "next"; // how the tabs are laid out
   tabsCols: "1" | "2"; // bars per line in the tabs (numbered style)
-  tabsWidth: "s" | "m" | "l";
-  tabsHeight: "tall" | "short";
   tabsNow: "number" | "row"; // how the current bar is marked
 };
 
@@ -29,8 +27,6 @@ export const DEFAULTS: Tweaks = {
   scratch: "underline",
   tabsStyle: "rows",
   tabsCols: "2",
-  tabsWidth: "m",
-  tabsHeight: "tall",
   tabsNow: "number",
 };
 
@@ -40,7 +36,7 @@ export const SPRING: Record<Tweaks["feel"], { k: number; damping: number }> = {
   floaty: { k: 70, damping: 0.62 },
 };
 
-const KEY = "sens-tweaks-v6";
+const KEY = "sens-tweaks-v7";
 const load = (): Tweaks => {
   try {
     return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
@@ -76,8 +72,6 @@ export function applyCss() {
   root.dataset.scratch = tweaks.scratch;
   root.dataset.tabsStyle = tweaks.tabsStyle;
   root.dataset.tabsCols = tweaks.tabsCols;
-  root.dataset.tabsWidth = tweaks.tabsWidth;
-  root.dataset.tabsHeight = tweaks.tabsHeight;
   root.dataset.tabsNow = tweaks.tabsNow;
   root.style.setProperty("--title-w", tweaks.weight);
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import chords from "../data/chords.json";
 import { chartName, type Quality } from "../music";
 import { loadLyrics } from "../lyrics";
@@ -21,6 +21,33 @@ export function chordsInForce(chart: Chart): (ChartChord | null)[] {
 
 export const chartFor = (songId: string): Chart | null => CHARTS[songId] ?? null;
 
+// Chart rows sizing. Each column is as wide as the widest bar in the song, so
+// a bar's chords never stack; the panel fits four of them. Drag its left edge
+// to set the width yourself (double-click the edge to go back to fitting).
+const WIDTH_KEY = "sens-tabs-width";
+const GUTTER = 30; // the bar-number margin
+const GAP = 2; // between bars
+const MIN_W = 260; // room for the play-along controls
+const maxW = () => Math.min(640, innerWidth * 0.48);
+const clampW = (w: number) => Math.round(Math.max(MIN_W, Math.min(maxW(), w)));
+
+function loadWidth(): number | null {
+  try {
+    const v = Number(localStorage.getItem(WIDTH_KEY));
+    return v > 0 ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+function saveWidth(w: number | null) {
+  try {
+    localStorage.setItem(WIDTH_KEY, w ? String(w) : "");
+  } catch {
+    /* storage can be blocked; the width just won't be remembered */
+  }
+}
+
 type Props = {
   songId: string;
   open: boolean;
@@ -39,6 +66,74 @@ export function TabsPanel({ songId, open, onToggle, bar, playing, matched, onPla
   const [style, setStyle] = useState(tweaks.tabsStyle);
   useEffect(() => subscribe(() => setStyle(tweaks.tabsStyle)), []);
   const centred = style === "prompter";
+  const rowsStyle = style === "rows";
+
+  // widest bar in this song (chords on one line) and the panel's own padding
+  const [fit, setFit] = useState<{ barW: number; chrome: number } | null>(null);
+  const [manual, setManual] = useState<number | null>(loadWidth);
+  const [cols, setCols] = useState(4);
+  const drag = useRef<{ x: number; w: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const list = body.current;
+    if (!open || !rowsStyle || !list) return;
+    const measure = () => {
+      const panel = list.closest(".panel") as HTMLElement | null;
+      if (!panel) return;
+      let widest = 0;
+      list.querySelectorAll<HTMLElement>(".bar__chords").forEach((el) => (widest = Math.max(widest, el.scrollWidth)));
+      setFit({ barW: Math.ceil(widest) + 12, chrome: panel.offsetWidth - list.clientWidth });
+    };
+    measure();
+    document.fonts?.ready.then(measure);
+  }, [songId, open, rowsStyle]);
+
+  // as many bars to a line as fit (up to four), so a narrow panel drops to
+  // three or two rather than stacking chords
+  useLayoutEffect(() => {
+    const list = body.current;
+    if (!open || !rowsStyle || !list || !fit) return;
+    const update = () => {
+      const avail = list.clientWidth - GUTTER - 2;
+      setCols(Math.max(1, Math.min(4, Math.floor((avail + GAP) / (fit.barW + GAP)))));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [fit, open, rowsStyle]);
+
+  const autoW = fit ? clampW(fit.chrome + GUTTER + 2 + 4 * fit.barW + 3 * GAP) : null;
+  const width = rowsStyle ? manual ?? autoW : manual;
+
+  const resizeStart = (e: PointerEvent<HTMLDivElement>) => {
+    const panel = e.currentTarget.parentElement as HTMLElement;
+    drag.current = { x: e.clientX, w: panel.offsetWidth };
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const resizeMove = (e: PointerEvent<HTMLDivElement>) => {
+    if (!drag.current) return;
+    // the panel sits on the right, so dragging left makes it wider
+    setManual(clampW(drag.current.w + drag.current.x - e.clientX));
+  };
+  const resizeEnd = () => {
+    if (!drag.current) return;
+    drag.current = null;
+    setManual((w) => (saveWidth(w), w));
+  };
+  const resetWidth = () => {
+    setManual(null);
+    saveWidth(null);
+  };
+  const resizeKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    const step = e.key === "ArrowLeft" ? 20 : e.key === "ArrowRight" ? -20 : 0;
+    if (step) {
+      e.preventDefault();
+      const w = clampW((width ?? 300) + step);
+      setManual(w);
+      saveWidth(w);
+    } else if (e.key === "Enter" || e.key === "Escape") resetWidth();
+  };
 
   useEffect(() => {
     let live = true;
@@ -74,6 +169,28 @@ export function TabsPanel({ songId, open, onToggle, bar, playing, matched, onPla
       open={open}
       onToggle={onToggle}
       className="panel--tabs"
+      style={width ? ({ "--tabs-w": `${width}px` } as CSSProperties) : undefined}
+      edge={
+        open && (
+          <div
+            className="tabs__resize"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize the tabs. Arrow keys change the width; Enter fits it to the song."
+            aria-valuenow={width ?? undefined}
+            aria-valuemin={MIN_W}
+            tabIndex={0}
+            title="Drag to resize · double-click to fit the song"
+            data-dragging={drag.current ? "" : undefined}
+            onPointerDown={resizeStart}
+            onPointerMove={resizeMove}
+            onPointerUp={resizeEnd}
+            onPointerCancel={resizeEnd}
+            onDoubleClick={resetWidth}
+            onKeyDown={resizeKey}
+          />
+        )
+      }
       actions={
         <div className="tabs__controls">
           <button type="button" className="pill-btn" data-hand-target onClick={onPlay} aria-pressed={playing}>
@@ -94,12 +211,17 @@ export function TabsPanel({ songId, open, onToggle, bar, playing, matched, onPla
           : "Chords worked out from the arrangement, simplified to the five hand shapes."}{" "}
         {done > 0 && <strong>{done} bars matched.</strong>}
       </p>
-      <ol className="tabs__bars" ref={body}>
+      <ol
+        className="tabs__bars"
+        ref={body}
+        style={rowsStyle && fit ? ({ "--cols": cols, "--bar-w": `${fit.barW}px` } as CSSProperties) : undefined}
+      >
         {rows.map((m, i) => (
           <li
             key={i}
             // how far from the current bar: the teleprompter fades by it, up next shows 0–3
             data-off={Math.abs(i - bar) <= 6 ? i - bar : undefined}
+            data-rowstart={i % cols === 0 || undefined}
             style={{ ["--d" as string]: Math.min(Math.abs(i - bar), 5) }}
           >
             <button
