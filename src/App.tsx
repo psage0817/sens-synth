@@ -4,7 +4,6 @@ import { TweaksPanel } from "./components/TweaksPanel";
 import { Synth } from "./screens/Synth";
 import { Tutorial } from "./screens/Tutorial";
 import { unlockAudio } from "./audio";
-import { LetterGlyph } from "./components/HandGlyph";
 import { LETTERS } from "./music";
 import { loadModels } from "./vision/tracker";
 import { PREVIEW, applyCss, showTweaks, subscribe, tweaks } from "./tweaks";
@@ -93,8 +92,14 @@ export function App() {
           <ol className="gate__key" aria-label="The ASL key: letters A to G">
             {LETTERS.map((l) => (
               <li key={l}>
-                <LetterGlyph letter={l} />
-                <span>{l}</span>
+                {/* the drawing is a mask, so it takes the band's lilac */}
+                <span
+                  className="gate__hand"
+                  role="img"
+                  aria-label={`ASL letter ${l}`}
+                  style={{ ["--hand" as string]: `url(${import.meta.env.BASE_URL}hands/${l}.svg)` }}
+                />
+                <span className="gate__letter">{l}</span>
               </li>
             ))}
           </ol>

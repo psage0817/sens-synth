@@ -8,6 +8,7 @@ export type Tweaks = {
   fade: "off" | "soft" | "strong"; // list rows fade with distance
   align: "center" | "left"; // camera screen + how-to layout
   weight: "400" | "500" | "600" | "700"; // big headline weight
+  gateKey: "outline" | "tiles"; // the A–G hands on the camera screen
   scratch: "underline" | "outline"; // "start from scratch" link style
   tabsCols: "1" | "2"; // bars per line in the tabs
   tabsWidth: "s" | "m" | "l";
@@ -23,6 +24,7 @@ export const DEFAULTS: Tweaks = {
   fade: "strong",
   align: "center",
   weight: "500",
+  gateKey: "outline",
   scratch: "underline",
   tabsCols: "2",
   tabsWidth: "m",
@@ -68,6 +70,7 @@ export function applyCss() {
   const root = document.documentElement;
   root.toggleAttribute("data-fisheye", tweaks.fisheye);
   root.dataset.align = tweaks.align;
+  root.dataset.gateKey = tweaks.gateKey;
   root.dataset.scratch = tweaks.scratch;
   root.dataset.tabsCols = tweaks.tabsCols;
   root.dataset.tabsWidth = tweaks.tabsWidth;

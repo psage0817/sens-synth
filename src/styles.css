@@ -294,14 +294,33 @@ button {
   gap: 8px;
 }
 
-.gate__key .glyph {
+/* lilac line drawings straight on the black band */
+.gate__hand {
+  position: relative;
+  display: block;
   width: 100%;
   max-width: 120px;
   aspect-ratio: 1;
   border-radius: var(--r-row);
+  color: var(--sheet);
 }
 
-.gate__key span {
+.gate__hand::before {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  background-color: currentColor;
+  -webkit-mask: var(--hand) center / contain no-repeat;
+  mask: var(--hand) center / contain no-repeat;
+}
+
+/* or, as before: black drawings on light tiles */
+[data-gate-key="tiles"] .gate__hand {
+  background: var(--sheet-hi);
+  color: var(--ink);
+}
+
+.gate__letter {
   font-size: var(--t-xl);
   font-weight: 650;
 }

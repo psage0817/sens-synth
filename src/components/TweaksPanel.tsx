@@ -97,6 +97,17 @@ export function TweaksPanel({ screen, onScreen }: Props) {
                 ]}
                 onChange={(weight) => setTweaks({ weight })}
               />
+              {screen === "gate" && (
+                <Segmented
+                  label="Hand key"
+                  value={tweaks.gateKey}
+                  options={[
+                    ["outline", "Lilac outlines"],
+                    ["tiles", "Tiles"],
+                  ]}
+                  onChange={(gateKey) => setTweaks({ gateKey })}
+                />
+              )}
             </Section>
           )}
 
