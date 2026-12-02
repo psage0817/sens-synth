@@ -498,15 +498,6 @@ button {
   }
 }
 
-.sens-bubble {
-  position: fixed;
-  z-index: 80;
-  border-radius: 50%;
-  object-fit: cover;
-  pointer-events: none;
-  box-shadow: 0 4px 14px rgba(20, 17, 24, 0.3);
-}
-
 /* ---------- previous / next (pinch them, or click) ---------------------- */
 
 .song-nav {

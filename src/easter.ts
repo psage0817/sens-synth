@@ -1,11 +1,8 @@
 import type { TrackedHand } from "./vision/tracker";
-import { isFingerHeart } from "./vision/fingerHeart";
 
-// Easter eggs.
-//  - Two-hand heart (index tips touching above, thumb tips touching below):
-//    Sens pandas rain down and stay while you hold it; break it and they go.
-//  - Finger heart (thumb crossed over a bent index): little Sens bubbles
-//    float up from the top of it while you hold it.
+// Easter egg: make a heart with both hands (index tips touching above, thumb
+// tips touching below). Sens pandas rain down and pile up while you hold it;
+// break it and they go.
 
 const d = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -47,58 +44,6 @@ export function heartWatcher(holdMs = 450, breakMs = 500) {
     }
     return null;
   };
-}
-
-/** Where the top of a finger heart is, or null if this hand isn't making one. */
-export function fingerHeartAt(h: { x: number; y: number }[]): { x: number; y: number } | null {
-  if (!isFingerHeart(h)) return null;
-  const palm = d(h[0], h[9]) || 1;
-  return { x: (h[4].x + h[8].x) / 2, y: Math.min(h[4].y, h[8].y, h[7].y) - palm * 0.3 };
-}
-
-/** Watches one hand for a held finger heart and floats a bubble every so often. */
-export function fingerHeartWatcher(holdMs = 500, everyMs = 700) {
-  let since = 0;
-  let lastAt = 0;
-  return (hands: TrackedHand[], t: number) => {
-    let at: { x: number; y: number } | null = null;
-    for (const h of hands) at ??= fingerHeartAt(h.pts);
-    if (!at) {
-      since = 0;
-      return;
-    }
-    since ||= t;
-    if (t - since >= holdMs && t - lastAt >= everyMs) {
-      lastAt = t;
-      floatBubble(at.x, at.y);
-    }
-  };
-}
-
-/** One Sens bubble that pops in and floats up from a point, then fades. */
-export function floatBubble(x: number, y: number) {
-  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const el = document.createElement("img");
-  el.src = `${import.meta.env.BASE_URL}brand/panda.jpg`;
-  el.alt = "";
-  el.className = "sens-bubble";
-  const size = 52 + Math.random() * 16;
-  el.style.width = el.style.height = `${size}px`;
-  el.style.left = `${x - size / 2}px`;
-  el.style.top = `${y - size / 2}px`;
-  document.body.appendChild(el);
-  const drift = (Math.random() - 0.5) * 50;
-  el.animate(
-    reduced
-      ? [{ opacity: 0 }, { opacity: 1, offset: 0.2 }, { opacity: 0 }]
-      : [
-          { transform: "translate(0, 0) scale(0.2)", opacity: 0 },
-          { transform: "translate(0, -14px) scale(1.08)", opacity: 1, offset: 0.18 },
-          { transform: `translate(${drift * 0.6}px, -90px) scale(1)`, opacity: 1, offset: 0.6 },
-          { transform: `translate(${drift}px, -170px) scale(0.92)`, opacity: 0 },
-        ],
-    { duration: reduced ? 1200 : 2200, easing: "cubic-bezier(0.22, 0.8, 0.3, 1)", fill: "forwards" },
-  ).finished.then(() => el.remove());
 }
 
 /**

@@ -5,7 +5,7 @@ import { ListGallery, LIST_ITEM_H, type GalleryHandle } from "../components/List
 import { Overlay, type OverlayHandle } from "../components/Overlay";
 import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
-import { fingerHeartWatcher, heartWatcher, rainPandas } from "../easter";
+import { heartWatcher, rainPandas } from "../easter";
 import { subscribe, tweaks } from "../tweaks";
 
 type Props = {
@@ -119,7 +119,6 @@ export function Picker({ video, onPick }: Props) {
     addEventListener("pointercancel", up);
 
     const heart = heartWatcher();
-    const fingerHeart = fingerHeartWatcher();
     let rain: { stop(): void } | null = null;
     const onHeart = (e: "start" | "end" | null) => {
       if (e === "start") rain ??= rainPandas();
@@ -133,7 +132,6 @@ export function Picker({ video, onPick }: Props) {
       const frame: Frame | null = latest;
       if (frame && frame !== consumed) {
         onHeart(heart(frame.hands, frame.t));
-        fingerHeart(frame.hands, frame.t);
       }
       if (frame !== consumed || !frame) pointer.frame(frame?.hand ?? null, frame?.t ?? now);
       consumed = frame;

@@ -8,7 +8,7 @@ import { isMuted, playChord, setMuted, tick, unlockAudio } from "../audio";
 import { readLetter, readQuality, readTilt, steady } from "../vision/signs";
 import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
-import { fingerHeartWatcher, heartWatcher, rainPandas } from "../easter";
+import { heartWatcher, rainPandas } from "../easter";
 
 type Props = {
   video: HTMLVideoElement | null;
@@ -143,7 +143,6 @@ export function Synth({ video, songIndex, onBack }: Props) {
     const heldA = { v: null as Accidental | null, t: 0 };
     let lastHands = 0;
     const heart = heartWatcher();
-    const fingerHeart = fingerHeartWatcher();
     let rain: { stop(): void } | null = null;
     const onHeart = (e: "start" | "end" | null) => {
       if (e === "start") rain ??= rainPandas();
@@ -203,7 +202,6 @@ export function Synth({ video, songIndex, onBack }: Props) {
         if (R) tilt = readTilt(R.pts, tilt);
         const a = keep(heldA, R ? tilt : null);
         onHeart(heart(f.hands, t));
-        fingerHeart(f.hands, t);
         if (l !== shown.l) setHandLetter(l);
         if (q !== shown.q) setHandQuality(q);
         if (a !== shown.a) setHandAcc(a);
