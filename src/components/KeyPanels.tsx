@@ -44,6 +44,7 @@ export function Panel(props: {
 
 export function LetterKey(props: {
   hand: string;
+  mirror: boolean;
   active: Letter | null;
   open: boolean;
   onToggle(): void;
@@ -63,7 +64,7 @@ export function LetterKey(props: {
                 props.onPress(l);
               }}
             >
-              <LetterGlyph letter={l} />
+              <LetterGlyph letter={l} mirror={props.mirror} />
               <span className="key-row__letter">{l}</span>
             </button>
           </li>
@@ -75,6 +76,7 @@ export function LetterKey(props: {
 
 export function ModifierKey(props: {
   hand: string;
+  mirror: boolean;
   quality: Quality;
   acc: Accidental;
   open: boolean;
@@ -94,7 +96,7 @@ export function ModifierKey(props: {
               aria-pressed={props.quality === q.q}
               onClick={() => props.onQuality(q.q)}
             >
-              <QualityGlyph q={q.q} label={q.fingers} />
+              <QualityGlyph q={q.q} label={q.fingers} mirror={props.mirror} />
               <span className="key-row__name">
                 {q.name}
                 <span className="key-row__symbol">{q.symbol ? `C${q.symbol}` : "C"}</span>
@@ -113,7 +115,7 @@ export function ModifierKey(props: {
             aria-pressed={props.acc === a}
             onClick={() => props.onAcc(a)}
           >
-            <TiltGlyph acc={a} />
+            <TiltGlyph acc={a} mirror={props.mirror} />
             <span>{a === "flat" ? "Flat ♭" : a === "sharp" ? "Sharp ♯" : "Natural"}</span>
           </button>
         ))}

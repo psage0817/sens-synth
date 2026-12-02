@@ -333,6 +333,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
       <div className="synth__keys">
         <LetterKey
           hand={swapped ? "Right hand" : "Left hand"}
+          mirror={swapped}
           active={letter}
           open={open.key}
           onToggle={() => toggle("key")}
@@ -343,6 +344,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
         />
         <ModifierKey
           hand={swapped ? "Left hand" : "Right hand"}
+          mirror={!swapped}
           quality={quality}
           acc={acc}
           open={open.mods}
