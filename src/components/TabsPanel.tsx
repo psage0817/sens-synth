@@ -9,17 +9,39 @@ type ChartChord = { beat: number; root: string; q: Quality };
 type Chart = { source: "written" | "derived"; bpm: number; beats: number; unit: number; measures: ChartChord[][] };
 const CHARTS = chords as unknown as Record<string, Chart>;
 
-/** The chord in force at each bar, carrying the last one through empty bars. */
-export function chordsInForce(chart: Chart): (ChartChord | null)[] {
-  let last: ChartChord | null = null;
-  return chart.measures.map((m) => {
-    const first = m[0] ?? last;
-    if (m.length) last = m[m.length - 1];
-    return first;
+export const chartFor = (songId: string): Chart | null => CHARTS[songId] ?? null;
+
+/** Which chord in a bar is sounding at a beat: its index, or -1 before the first (or in an empty bar). */
+export function slotAt(chart: Chart, bar: number, beat: number): number {
+  const m = chart.measures[bar] ?? [];
+  let slot = -1;
+  m.forEach((c, k) => {
+    if (c.beat <= beat + 1e-6) slot = k;
   });
+  return slot;
 }
 
-export const chartFor = (songId: string): Chart | null => CHARTS[songId] ?? null;
+/** The chord you should be playing at a bar and slot, carrying the last one through gaps. */
+export function chordAt(chart: Chart, bar: number, slot: number): ChartChord | null {
+  if (slot >= 0) return chart.measures[bar]?.[slot] ?? null;
+  for (let b = bar - 1; b >= 0; b--) {
+    const m = chart.measures[b];
+    if (m.length) return m[m.length - 1];
+  }
+  return null;
+}
+
+/** The next chord that differs from the one at bar/slot, so hands can get ready. */
+export function nextChord(chart: Chart, bar: number, slot: number): ChartChord | null {
+  const now = chordAt(chart, bar, slot);
+  for (let b = bar; b < chart.measures.length; b++) {
+    const m = chart.measures[b];
+    for (let k = b === bar ? slot + 1 : 0; k < m.length; k++) {
+      if (!now || m[k].root !== now.root || m[k].q !== now.q) return m[k];
+    }
+  }
+  return null;
+}
 
 // Chart rows sizing. Each column is as wide as the widest bar in the song, so
 // a bar's chords never stack; the panel fits four of them. Drag its left edge
@@ -53,13 +75,15 @@ type Props = {
   open: boolean;
   onToggle(): void;
   bar: number;
+  /** which chord in the current bar is sounding (-1: none, the last one carries on) */
+  slot: number;
   playing: boolean;
   matched: Set<number>;
   onPlay(): void;
   onSeek(bar: number): void;
 };
 
-export function TabsPanel({ songId, open, onToggle, bar, playing, matched, onPlay, onSeek }: Props) {
+export function TabsPanel({ songId, open, onToggle, bar, slot, playing, matched, onPlay, onSeek }: Props) {
   const chart = chartFor(songId)!;
   const [lyrics, setLyrics] = useState<string[] | null | undefined>(undefined);
   const body = useRef<HTMLOListElement>(null);
@@ -234,7 +258,18 @@ export function TabsPanel({ songId, open, onToggle, bar, playing, matched, onPla
             >
               <span className="bar__n">{i + 1}</span>
               <span className="bar__chords">
-                {m.length ? m.map((c, k) => <span key={k}>{chartName(c.root, c.q)}</span>) : <span className="bar__hold">–</span>}
+                {m.length ? (
+                  m.map((c, k) => (
+                    // the chord that's sounding right now, not the whole bar
+                    <span key={k} className="bar__chord" data-now={(i === bar && k === slot) || undefined}>
+                      {chartName(c.root, c.q)}
+                    </span>
+                  ))
+                ) : (
+                  <span className="bar__hold" data-now={i === bar || undefined}>
+                    –
+                  </span>
+                )}
               </span>
               {lyrics?.[i] && <span className="bar__words">{lyrics[i]}</span>}
             </button>

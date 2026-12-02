@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CONCERT, SONGS, concertOf } from "../songs";
 import { LetterKey, ModifierKey } from "../components/KeyPanels";
-import { TabsPanel, chartFor, chordsInForce } from "../components/TabsPanel";
+import { TabsPanel, chartFor, chordAt, nextChord, slotAt } from "../components/TabsPanel";
 import { Overlay, type OverlayHandle } from "../components/Overlay";
 import { chartName, chordName, parseRoot, sameChord, QUALITIES, type Accidental, type Chord, type Letter, type Quality } from "../music";
 import { isMuted, playChord, setMuted, tick, unlockAudio } from "../audio";
@@ -49,7 +49,6 @@ function Switch(props: { on: boolean; label: string; title?: string; onToggle():
 export function Synth({ video, songIndex, onBack }: Props) {
   const song = songIndex === null ? null : SONGS[songIndex];
   const chart = song ? chartFor(song.id) : null;
-  const inForce = useRef(chart ? chordsInForce(chart) : []);
 
   // What each input says right now; hands win over mouse/keys while present.
   const [handLetter, setHandLetter] = useState<Letter | null>(null);
@@ -81,6 +80,8 @@ export function Synth({ video, songIndex, onBack }: Props) {
   // play-along
   const [playing, setPlaying] = useState(false);
   const [bar, setBar] = useState(0);
+  const [slot, setSlot] = useState(() => (chart ? slotAt(chart, 0, 0) : -1));
+  const slotRef = useRef(slot);
   const [matched, setMatched] = useState<Set<number>>(new Set());
   const barRef = useRef(0);
   const clock = useRef({ start: 0, fromBar: 0 });
@@ -275,7 +276,13 @@ export function Synth({ video, songIndex, onBack }: Props) {
         barRef.current = b;
         setBar(b);
       }
-      const want = inForce.current[b];
+      // which chord in the bar is due, beat by beat
+      const s = slotAt(chart, b, (pos - b) * chart.beats);
+      if (s !== slotRef.current) {
+        slotRef.current = s;
+        setSlot(s);
+      }
+      const want = chordAt(chart, b, s);
       const c = chordRef.current;
       if (want && c && sameChord(c, want.root, want.q)) {
         setMatched((m) => (m.has(b) ? m : new Set(m).add(b)));
@@ -288,6 +295,10 @@ export function Synth({ video, songIndex, onBack }: Props) {
   const seek = (b: number) => {
     barRef.current = b;
     setBar(b);
+    if (chart) {
+      slotRef.current = slotAt(chart, b, 0);
+      setSlot(slotRef.current);
+    }
     clock.current = { start: performance.now() / 1000, fromBar: b };
     if (playing) {
       setPlaying(false);
@@ -295,16 +306,9 @@ export function Synth({ video, songIndex, onBack }: Props) {
     }
   };
 
-  const want = chart ? inForce.current[bar] : null;
-  // The next different chord, so hands can get ready before the bar changes.
-  const next = (() => {
-    if (!want) return null;
-    for (let b = bar + 1; b < inForce.current.length; b++) {
-      const c = inForce.current[b];
-      if (c && (c.root !== want.root || c.q !== want.q)) return c;
-    }
-    return null;
-  })();
+  const want = chart ? chordAt(chart, bar, slot) : null;
+  // The next different chord, so hands can get ready before it comes.
+  const next = chart && want ? nextChord(chart, bar, slot) : null;
   const nextRoot = next ? parseRoot(next.root) : null;
   const onTarget = !!(want && chord && sameChord(chord, want.root, want.q));
 
@@ -430,6 +434,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
             open={open.tabs}
             onToggle={() => toggle("tabs")}
             bar={bar}
+            slot={slot}
             playing={playing}
             matched={matched}
             onPlay={() => {

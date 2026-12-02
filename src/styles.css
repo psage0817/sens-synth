@@ -1606,12 +1606,41 @@ button {
   grid-column: 1;
 }
 
-[data-tabs-style="rows"] .bar[data-now] {
-  background: rgba(228, 211, 251, 0.2);
+/* play-along marks the one chord that's sounding, not the whole bar: it
+   turns white with a short lilac bar under it, like a playhead */
+.bar__chord,
+.bar__hold {
+  position: relative;
+  transition: color 120ms var(--ease-out);
 }
 
-[data-tabs-style="rows"] .bar[data-now] .bar__chords {
+.bar__chord::after,
+.bar__hold::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -3px;
+  height: 2px;
+  border-radius: var(--r-pill);
+  background: var(--sheet);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 160ms var(--ease-out);
+}
+
+.bar__chord[data-now],
+.bar__hold[data-now] {
   color: var(--white);
+}
+
+.bar__chord[data-now]::after,
+.bar__hold[data-now]::after {
+  transform: scaleX(1);
+}
+
+[data-tabs-style="numbered"][data-tabs-now="row"] .bar[data-now] .bar__chord[data-now] {
+  color: var(--ink);
 }
 
 /* tabs style: teleprompter. One bar a line; the current one big in the
