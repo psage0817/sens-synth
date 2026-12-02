@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { SEASONS, SONGS } from "../songs";
+import { SONGS, concertOf } from "../songs";
 import { createScroller } from "../scroller";
 import { StackGallery, type GalleryHandle } from "../components/StackGallery";
 import { ListGallery, LIST_ITEM_H } from "../components/ListGallery";
@@ -250,7 +250,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
   }, [video, gallery]);
 
   // the concert label follows the song you're on
-  const season = SEASONS[SONGS[active].season];
+  const season = concertOf(SONGS[active]);
 
   const [hintLong, hintShort] = !video
     ? ["Drag, scroll or use the arrow keys to browse · Click a song to pick it", "Drag to browse, tap to pick"]

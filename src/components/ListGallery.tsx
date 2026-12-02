@@ -1,5 +1,5 @@
 import { forwardRef, useImperativeHandle, useRef } from "react";
-import type { Song } from "../songs";
+import { concertOf, type Song } from "../songs";
 import type { GalleryHandle } from "./StackGallery";
 import { tweaks } from "../tweaks";
 
@@ -83,7 +83,8 @@ export const ListGallery = forwardRef<GalleryHandle, Props>(function ListGallery
               <span className="list-item__text">
                 <span className="list-item__title">{s.title}</span>
                 <span className="list-item__sub">
-                  {s.original} · arr. {s.arranger} · {s.event ?? s.season}
+                  {s.note ? `${s.note} · ` : ""}
+                  {concertOf(s).tag} · {s.original} · arr. {s.arranger}
                 </span>
               </span>
             </button>
