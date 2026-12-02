@@ -363,8 +363,8 @@ export function Synth({ video, songIndex, onBack }: Props) {
               chord to keep it ringing until your next chord. In a song, the dashed outlines in the key show the next chord.
             </li>
             <li>
-              <strong>To press a button,</strong> point at it with one hand, hold still until the ring turns lilac, then tap your
-              fingertip toward the screen.
+              <strong>To press a button,</strong> point at it with one hand, hold still until the ring turns lilac, then push your
+              hand (or tap your fingertip) toward the screen, like pressing a lift button.
             </li>
             <li>
               <strong>No camera?</strong> Hold a letter in the key with your mouse, or hold A–G on your keyboard. Keys 1–5 pick the
