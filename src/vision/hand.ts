@@ -76,6 +76,7 @@ export function createHandPointer() {
   let pointingVotes = 0;
   let twoVotes = 0;
   let closeVotes = 0;
+  let lastTwoUp = -1e9;
   let seenAt = 0;
   const history: { t: number; x: number; y: number }[] = [];
   const state: HandPointer = {
@@ -105,12 +106,19 @@ export function createHandPointer() {
 
       const palm = d(hand[0], hand[9]) || 1;
       const gap = d(hand[4], hand[8]) / palm;
-      state.dwell = state.pressing ? 1 : Math.max(0, Math.min(1, (START - gap) / (START - CLOSE)));
+      state.dwell = state.pressing ? 1 : state.twoUp ? 0 : Math.max(0, Math.min(1, (START - gap) / (START - CLOSE)));
 
       if (!state.pressing) {
+        // Not a click: while scrolling with two fingers (or just after), or
+        // while the hand is moving fast. A real pinch is made on a hand
+        // that's nearly still.
+        const recent = history.find((h) => t - h.t <= 120) ?? history[0];
+        const speed = Math.hypot(raw.x - recent.x, raw.y - recent.y) / Math.max((t - recent.t) / 1000, 1 / 60);
+        const scrolling = state.twoUp || t - lastTwoUp < 400;
+        const blocked = scrolling || speed > 700;
         // three frames in a row closed (~0.1 s), so a brush or a tracker
         // flicker can't click
-        closeVotes = gap < CLOSE ? closeVotes + 1 : 0;
+        closeVotes = gap < CLOSE && !blocked ? closeVotes + 1 : 0;
         if (closeVotes >= 3) {
           state.pressing = true;
           state.pressed = true;
@@ -136,6 +144,7 @@ export function createHandPointer() {
       twoVotes = Math.max(-2, Math.min(2, twoVotes + (twoNow ? 1 : -1)));
       if (twoVotes >= 2) state.twoUp = true;
       if (twoVotes <= -2) state.twoUp = false;
+      if (state.twoUp || twoNow) lastTwoUp = t;
       const pointingNow = isUp(hand, 6, 8) && !isUp(hand, 10, 12);
       pointingVotes = Math.max(-2, Math.min(2, pointingVotes + (pointingNow ? 1 : -1)));
       if (pointingVotes >= 2) state.pointing = true;
