@@ -1,5 +1,4 @@
 import type { Pt } from "./tracker";
-import { isFingerHeart } from "./fingerHeart";
 
 // Hand-as-pointer for the camera: the index fingertip is the cursor.
 // Pointing (index up, other fingers down) scrolls; tapping the fingertip
@@ -128,14 +127,12 @@ export function createHandPointer() {
         const blocked = state.swiping || speed > 900;
         // three frames in a row closed (~0.1 s), so a brush or a tracker
         // flicker can't click
-        // Not a pinch, even with the fingertips close:
-        //  - the index curled into the palm (a fist, or the pinky pose), or
-        //  - thumb laid along the index with no gap between them (a finger heart;
-        //    a pinch makes a ring with a hole).
-        const indexCurled = d(hand[8], hand[0]) < d(hand[6], hand[0]) * 0.72;
-        const heart = isFingerHeart(hand);
-        const pinkyPose = isUp(hand, 18, 20) && !isUp(hand, 10, 12) && !isUp(hand, 14, 16);
-        closeVotes = gap < CLOSE && !blocked && !indexCurled && !heart && !pinkyPose ? closeVotes + 1 : 0;
+        // Not a pinch, even with the fingertips close: the index curled tight
+        // into the palm (a fist, or the pinky pose). Clicking comes first, so
+        // nothing else (finger hearts included) blocks a pinch.
+        const indexCurled = d(hand[8], hand[0]) < d(hand[6], hand[0]) * 0.7;
+        const pinkyPose = isUp(hand, 18, 20) && !isUp(hand, 6, 8) && !isUp(hand, 10, 12) && !isUp(hand, 14, 16);
+        closeVotes = gap < CLOSE && !blocked && !indexCurled && !pinkyPose ? closeVotes + 1 : 0;
         if (closeVotes >= 3) {
           state.pressing = true;
           state.pressed = true;

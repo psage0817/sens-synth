@@ -57,7 +57,7 @@ export function fingerHeartAt(h: { x: number; y: number }[]): { x: number; y: nu
 }
 
 /** Watches one hand for a held finger heart and floats a bubble every so often. */
-export function fingerHeartWatcher(holdMs = 300, everyMs = 700) {
+export function fingerHeartWatcher(holdMs = 500, everyMs = 700) {
   let since = 0;
   let lastAt = 0;
   return (hands: TrackedHand[], t: number) => {

@@ -20,8 +20,9 @@ export function isFingerHeart(h: Pt[]): boolean {
   // thumb tip at the index tip or its last joint
   const touch = Math.min(d(h[4], h[8]), d(h[4], h[7])) / palm;
   if (touch > 0.36) return false;
-  // thumb tip and index tip heading the same way (a pinch has them opposed)
+  // the index's last segment and the thumb tip head the same way; in a pinch
+  // the index tip curls down to meet the thumb, so they're opposed
   const thumb = dir(h[3], h[4]);
-  const index = dir(h[6], h[8]);
-  return thumb.x * index.x + thumb.y * index.y > 0.25;
+  const index = dir(h[7], h[8]);
+  return thumb.x * index.x + thumb.y * index.y > 0.35;
 }
