@@ -6,7 +6,7 @@ import { ListGallery, LIST_ITEM_H } from "../components/ListGallery";
 import { Overlay, type OverlayHandle } from "../components/Overlay";
 import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
-import { burstPandas, heartWatcher } from "../easter";
+import { rainPandas, heartWatcher } from "../easter";
 import { subscribe, tweaks } from "../tweaks";
 
 export type GalleryKind = "stacks" | "list";
@@ -165,7 +165,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
       const dt = Math.min((now - last) / 1000, 0.25);
       last = now;
       const frame: Frame | null = latest;
-      if (frame && frame !== consumed && heart(frame.hands, frame.t)) burstPandas();
+      if (frame && frame !== consumed && heart(frame.hands, frame.t)) rainPandas();
       if (frame !== consumed || !frame) pointer.frame(frame?.hand ?? null, frame?.t ?? now);
       consumed = frame;
       const ptr = pointer.tick(dt);

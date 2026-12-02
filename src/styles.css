@@ -1351,11 +1351,12 @@ button {
 
 .panda-burst img {
   position: absolute;
-  bottom: -50px;
+  left: 0;
+  top: 0;
   border-radius: 50%;
   object-fit: cover;
-  transform-origin: center;
-  box-shadow: 0 2px 8px rgba(20, 17, 24, 0.25);
+  will-change: transform, opacity;
+  box-shadow: 0 4px 14px rgba(20, 17, 24, 0.28);
 }
 
 /* ---------- small screens ---------------------------------------------- */
