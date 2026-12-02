@@ -1,0 +1,129 @@
+import { useEffect, useRef, useState } from "react";
+import { Picker, type GalleryKind } from "./screens/Picker";
+import { TweaksPanel } from "./components/TweaksPanel";
+import { Synth } from "./screens/Synth";
+import { unlockAudio } from "./audio";
+import { loadModels } from "./vision/tracker";
+import { PREVIEW, applyCss, showTweaks, subscribe, tweaks } from "./tweaks";
+
+type Phase =
+  | { at: "gate"; error?: string }
+  | { at: "starting" }
+  | { at: "picker" }
+  | { at: "next"; song: number | null };
+
+const initialGallery = (): GalleryKind => {
+  const q = new URLSearchParams(location.search).get("gallery");
+  if (q === "list" || q === "stacks") return q;
+  try {
+    return localStorage.getItem("gallery-v2") === "stacks" ? "stacks" : "list";
+  } catch {
+    return "list";
+  }
+};
+
+export function App() {
+  const video = useRef<HTMLVideoElement>(null);
+  const [phase, setPhase] = useState<Phase>(PREVIEW ? { at: "picker" } : { at: "gate" });
+  const [camera, setCamera] = useState(false);
+  const [gallery, setGallery] = useState<GalleryKind>(initialGallery);
+  const [backdrop, setBackdrop] = useState(tweaks.backdrop);
+  const tweaksOn = showTweaks();
+
+  useEffect(() => {
+    applyCss();
+    return subscribe(() => setBackdrop(tweaks.backdrop));
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem("gallery-v2", gallery);
+    } catch {
+      /* private mode: the choice just won't persist */
+    }
+  }, [gallery]);
+
+  const start = async () => {
+    unlockAudio();
+    if (PREVIEW) {
+      setPhase({ at: "picker" });
+      return;
+    }
+    setPhase({ at: "starting" });
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false,
+      });
+      const v = video.current!;
+      v.srcObject = stream;
+      await v.play();
+      await loadModels();
+      setCamera(true);
+      setPhase({ at: "picker" });
+    } catch (e) {
+      const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
+      setPhase({
+        at: "gate",
+        error: denied
+          ? "Camera access was blocked. Allow it in your browser’s site settings, then try again."
+          : "We couldn’t start the camera. Check that no other app is using it, then try again.",
+      });
+    }
+  };
+
+  const screen = phase.at === "starting" ? "gate" : phase.at;
+  const standin = !camera && tweaksOn && backdrop === "camera" && (phase.at === "picker" || phase.at === "next");
+
+  return (
+    <div className="app" data-camera={camera || undefined} data-standin={standin || undefined}>
+      <video ref={video} className="camera" playsInline muted aria-hidden="true" />
+      {(camera || standin) && <div className="camera-scrim" aria-hidden="true" />}
+
+      {(phase.at === "gate" || phase.at === "starting") && (
+        <main className="gate">
+          <img className="gate__logo" src="brand/panda.jpg" alt="WashU Sensasians logo" width={224} height={224} />
+          <h1 className="gate__title">Play the Sensasians with your hands</h1>
+          <p className="gate__lede">
+            Fingerspell notes in ASL and the synth plays them. Your video stays on this device.
+          </p>
+          <button type="button" className="btn btn--primary" onClick={start} disabled={phase.at === "starting"}>
+            {phase.at === "starting" ? "Starting camera…" : "Turn on camera"}
+          </button>
+          {phase.at === "gate" && phase.error && (
+            <p className="gate__error" role="alert">
+              {phase.error}
+            </p>
+          )}
+          <button type="button" className="btn btn--quiet" onClick={() => setPhase({ at: "picker" })}>
+            Browse without a camera
+          </button>
+        </main>
+      )}
+
+      {phase.at === "picker" && (
+        <Picker
+          video={camera ? video.current : null}
+          gallery={gallery}
+          onGallery={setGallery}
+          onPick={(song) => setPhase({ at: "next", song })}
+        />
+      )}
+
+      {phase.at === "next" && (
+        <Synth video={camera ? video.current : null} songIndex={phase.song} onBack={() => setPhase({ at: "picker" })} />
+      )}
+
+      {tweaksOn && (
+        <TweaksPanel
+          gallery={gallery}
+          onGallery={setGallery}
+          screen={screen}
+          onScreen={(s) =>
+            setPhase(s === "next" ? { at: "next", song: 2 } : s === "gate" ? { at: "gate" } : { at: "picker" })
+          }
+        />
+      )}
+    </div>
+  );
+}

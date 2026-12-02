@@ -1,0 +1,124 @@
+import type { ReactNode } from "react";
+import { LETTERS, QUALITIES, type Accidental, type Letter, type Quality } from "../music";
+import { LetterGlyph, QualityGlyph, TiltGlyph } from "./HandGlyph";
+
+export function Panel(props: {
+  id: string;
+  title: string;
+  hint?: string;
+  open: boolean;
+  onToggle(): void;
+  className?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`panel ${props.className ?? ""}`} data-open={props.open || undefined} aria-labelledby={`${props.id}-h`}>
+      <header className="panel__head">
+        <button
+          type="button"
+          className="panel__toggle"
+          data-hand-target
+          aria-expanded={props.open}
+          aria-controls={`${props.id}-body`}
+          onClick={props.onToggle}
+        >
+          <span id={`${props.id}-h`} className="panel__title">
+            {props.title}
+            {props.hint && <span className="panel__hint">{props.hint}</span>}
+          </span>
+          <svg className="panel__chev" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M4 6l4 4 4-4" />
+          </svg>
+        </button>
+        {props.open && props.actions}
+      </header>
+      {props.open && (
+        <div className="panel__body" id={`${props.id}-body`}>
+          {props.children}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function LetterKey(props: {
+  active: Letter | null;
+  open: boolean;
+  onToggle(): void;
+  onPress(l: Letter): void;
+}) {
+  return (
+    <Panel id="key" title="ASL key" hint="Left hand" open={props.open} onToggle={props.onToggle} className="panel--key">
+      <ul className="key-list">
+        {LETTERS.map((l) => (
+          <li key={l}>
+            <button
+              type="button"
+              className="key-row"
+              data-hand-target
+              aria-pressed={props.active === l}
+              onPointerDown={(e) => {
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                props.onPress(l);
+              }}
+            >
+              <LetterGlyph letter={l} />
+              <span className="key-row__letter">{l}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Panel>
+  );
+}
+
+export function ModifierKey(props: {
+  quality: Quality;
+  acc: Accidental;
+  open: boolean;
+  onToggle(): void;
+  onQuality(q: Quality): void;
+  onAcc(a: Accidental): void;
+}) {
+  return (
+    <Panel id="mods" title="Modifiers" hint="Right hand" open={props.open} onToggle={props.onToggle} className="panel--mods">
+      <h3 className="panel__sub">Chord type</h3>
+      <ul className="key-list">
+        {QUALITIES.map((q) => (
+          <li key={q.q}>
+            <button
+              type="button"
+              className="key-row key-row--mod"
+              data-hand-target
+              aria-pressed={props.quality === q.q}
+              onClick={() => props.onQuality(q.q)}
+            >
+              <QualityGlyph q={q.q} label={q.fingers} />
+              <span className="key-row__name">
+                {q.name}
+                <span className="key-row__symbol">{q.symbol ? `C${q.symbol}` : "C"}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <h3 className="panel__sub">Flat or sharp: tilt your hand</h3>
+      <div className="tilt-row" role="group" aria-label="Flat or sharp">
+        {(["flat", "natural", "sharp"] as const).map((a) => (
+          <button
+            key={a}
+            type="button"
+            className="tilt"
+            data-hand-target
+            aria-pressed={props.acc === a}
+            onClick={() => props.onAcc(a)}
+          >
+            <TiltGlyph acc={a} />
+            <span>{a === "flat" ? "Flat ♭" : a === "sharp" ? "Sharp ♯" : "Natural"}</span>
+          </button>
+        ))}
+      </div>
+    </Panel>
+  );
+}

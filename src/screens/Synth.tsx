@@ -1,0 +1,360 @@
+import { useEffect, useRef, useState } from "react";
+import { CONCERT, SONGS } from "../songs";
+import { LetterKey, ModifierKey } from "../components/KeyPanels";
+import { TabsPanel, chartFor, chordsInForce } from "../components/TabsPanel";
+import { Overlay, type OverlayHandle } from "../components/Overlay";
+import { chartName, chordName, sameChord, QUALITIES, type Accidental, type Chord, type Letter, type Quality } from "../music";
+import { isMuted, playChord, setMuted, tick, unlockAudio } from "../audio";
+import { readLetter, readQuality, readTilt, steady } from "../vision/signs";
+import { createHandPointer } from "../vision/hand";
+import { track, type Frame } from "../vision/tracker";
+
+type Props = {
+  video: HTMLVideoElement | null;
+  songIndex: number | null;
+  onBack(): void;
+};
+
+const loadOpen = (k: string, d: boolean) => {
+  try {
+    const v = localStorage.getItem(`panel-${k}`);
+    return v === null ? d : v === "1";
+  } catch {
+    return d;
+  }
+};
+const saveOpen = (k: string, v: boolean) => {
+  try {
+    localStorage.setItem(`panel-${k}`, v ? "1" : "0");
+  } catch {
+    /* fine */
+  }
+};
+
+const KEYS: Record<string, Letter> = { a: "A", b: "B", c: "C", d: "D", e: "E", f: "F", g: "G" };
+const QKEYS: Record<string, Quality> = { "1": "maj", "2": "m", "3": "7", "4": "maj7", "5": "sus4" };
+
+export function Synth({ video, songIndex, onBack }: Props) {
+  const song = songIndex === null ? null : SONGS[songIndex];
+  const chart = song ? chartFor(song.id) : null;
+  const inForce = useRef(chart ? chordsInForce(chart) : []);
+
+  // What each input says right now; hands win over mouse/keys while present.
+  const [handLetter, setHandLetter] = useState<Letter | null>(null);
+  const [handQuality, setHandQuality] = useState<Quality | null>(null);
+  const [handAcc, setHandAcc] = useState<Accidental | null>(null);
+  const [pressLetter, setPressLetter] = useState<Letter | null>(null);
+  const [pickQuality, setPickQuality] = useState<Quality>("maj");
+  const [pickAcc, setPickAcc] = useState<Accidental>("natural");
+
+  const [open, setOpen] = useState(() => ({
+    key: loadOpen("key", true),
+    mods: loadOpen("mods", true),
+    tabs: loadOpen("tabs", true),
+  }));
+  const toggle = (k: keyof typeof open) =>
+    setOpen((o) => {
+      saveOpen(k, !o[k]);
+      return { ...o, [k]: !o[k] };
+    });
+  const [how, setHow] = useState(false);
+  const [muted, setMutedState] = useState(isMuted());
+
+  // play-along
+  const [playing, setPlaying] = useState(false);
+  const [bar, setBar] = useState(0);
+  const [matched, setMatched] = useState<Set<number>>(new Set());
+  const barRef = useRef(0);
+  const clock = useRef({ start: 0, fromBar: 0 });
+
+  const letter = handLetter ?? pressLetter;
+  const quality = handQuality ?? pickQuality;
+  const acc = handAcc ?? pickAcc;
+  const chord: Chord | null = letter ? { letter, acc, q: quality } : null;
+  const chordRef = useRef(chord);
+  chordRef.current = chord;
+
+  useEffect(() => {
+    playChord(chord);
+  }, [chord?.letter, chord?.acc, chord?.q]);
+  useEffect(() => () => playChord(null), []);
+
+  // Mouse: holding a letter plays until release anywhere.
+  useEffect(() => {
+    const up = () => setPressLetter(null);
+    addEventListener("pointerup", up);
+    addEventListener("pointercancel", up);
+    return () => {
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", up);
+    };
+  }, []);
+
+  // Keyboard: hold A–G to play, 1–5 chord type, - flat, = sharp, 0 natural, space play-along.
+  useEffect(() => {
+    const down = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return;
+      const k = e.key.toLowerCase();
+      if (KEYS[k]) {
+        unlockAudio();
+        setPressLetter(KEYS[k]);
+      } else if (QKEYS[k]) setPickQuality(QKEYS[k]);
+      else if (k === "-") setPickAcc("flat");
+      else if (k === "=" || k === "+") setPickAcc("sharp");
+      else if (k === "0") setPickAcc("natural");
+      else if (k === "escape") setHow(false);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (KEYS[e.key.toLowerCase()]) setPressLetter((l) => (l === KEYS[e.key.toLowerCase()] ? null : l));
+    };
+    addEventListener("keydown", down);
+    addEventListener("keyup", up);
+    return () => {
+      removeEventListener("keydown", down);
+      removeEventListener("keyup", up);
+    };
+  }, []);
+
+  // Camera: read both hands every frame.
+  const overlay = useRef<OverlayHandle>(null);
+  const chipL = useRef<HTMLDivElement>(null);
+  const chipR = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let latest: Frame | null = null;
+    const stop = video ? track(video, (f) => (latest = f)) : () => {};
+    const pointer = createHandPointer();
+    const sL = steady<Letter>(3);
+    const sQ = steady<Quality>(3);
+    let tilt: Accidental = "natural";
+    let raf = 0;
+    let last = performance.now();
+    let lastFrame: Frame | null = null;
+    let shown = { l: null as Letter | null, q: null as Quality | null, a: null as Accidental | null };
+    let hovered: Element | null = null;
+
+    const place = (el: HTMLDivElement | null, pts: { x: number; y: number }[] | undefined, text: string) => {
+      if (!el) return;
+      if (!pts || !text) {
+        el.style.opacity = "0";
+        return;
+      }
+      const top = pts.reduce((m, p) => (p.y < m.y ? p : m), pts[0]);
+      el.style.opacity = "1";
+      el.style.transform = `translate3d(${top.x.toFixed(0)}px, ${(top.y - 18).toFixed(0)}px, 0) translate(-50%, -100%)`;
+      el.textContent = text;
+    };
+
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      const dt = Math.min((now - last) / 1000, 0.25);
+      last = now;
+      const f: Frame | null = latest;
+      const fresh = f !== lastFrame;
+      lastFrame = f;
+      if (fresh && f) {
+        const L = f.hands.find((h) => h.side === "left");
+        const R = f.hands.find((h) => h.side === "right");
+        const l = L ? sL(readLetter(L.pts)) : sL(null);
+        const q = R ? sQ(readQuality(R.pts)) : sQ(null);
+        if (R) tilt = readTilt(R.pts, tilt);
+        const a = R ? tilt : null;
+        if (l !== shown.l) setHandLetter(l);
+        if (q !== shown.q) setHandQuality(q);
+        if (a !== shown.a) setHandAcc(a);
+        shown = { l, q, a };
+        place(chipL.current, L?.pts, L ? l ?? "?" : "");
+        const qName = q ? QUALITIES.find((x) => x.q === q)!.name : "?";
+        place(chipR.current, R?.pts, R ? `${qName}${a === "flat" ? " · ♭" : a === "sharp" ? " · ♯" : ""}` : "");
+
+        // A single pinching hand still works the buttons, like on the picker.
+        const ptr = pointer(f.hands.length === 1 ? f.hands[0].pts : null, f.t);
+        const under = ptr.present ? document.elementFromPoint(ptr.x, ptr.y) : null;
+        const target = under?.closest("[data-hand-target]") ?? null;
+        if (target !== hovered) {
+          hovered?.removeAttribute("data-hover");
+          target?.setAttribute("data-hover", "");
+          hovered = target;
+        }
+        if (ptr.tap && hovered instanceof HTMLElement) hovered.click();
+        overlay.current?.draw(f.face, f.hands.length === 1 ? f.hands[0].pts : null, ptr, dt);
+      } else if (!f) {
+        overlay.current?.draw(null, null, pointer.idle(), dt);
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    return () => {
+      stop();
+      cancelAnimationFrame(raf);
+    };
+  }, [video]);
+
+  // Play-along clock.
+  useEffect(() => {
+    if (!playing || !chart) return;
+    const beat = 60 / chart.bpm;
+    const barLen = beat * chart.beats;
+    clock.current = { start: performance.now() / 1000, fromBar: barRef.current };
+    let lastBeat = -1;
+    let raf = 0;
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      const t = performance.now() / 1000 - clock.current.start;
+      const pos = clock.current.fromBar + t / barLen;
+      const b = Math.floor(pos);
+      if (b >= chart.measures.length) {
+        setPlaying(false);
+        return;
+      }
+      const beatN = Math.floor(t / beat);
+      if (beatN !== lastBeat) {
+        lastBeat = beatN;
+        tick(beatN % chart.beats === 0);
+      }
+      if (b !== barRef.current) {
+        barRef.current = b;
+        setBar(b);
+      }
+      const want = inForce.current[b];
+      const c = chordRef.current;
+      if (want && c && sameChord(c, want.root, want.q)) {
+        setMatched((m) => (m.has(b) ? m : new Set(m).add(b)));
+      }
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, [playing, chart]);
+
+  const seek = (b: number) => {
+    barRef.current = b;
+    setBar(b);
+    clock.current = { start: performance.now() / 1000, fromBar: b };
+    if (playing) {
+      setPlaying(false);
+      requestAnimationFrame(() => setPlaying(true));
+    }
+  };
+
+  const want = chart ? inForce.current[bar] : null;
+  const onTarget = !!(want && chord && sameChord(chord, want.root, want.q));
+
+  return (
+    <main className="synth" onPointerDown={() => unlockAudio()}>
+      <div className="synth__top-left">
+        <button type="button" className="pill-btn" data-hand-target aria-expanded={how} onClick={() => setHow((v) => !v)}>
+          How it works
+        </button>
+        <button
+          type="button"
+          className="pill-btn"
+          data-hand-target
+          aria-pressed={muted}
+          onClick={() => {
+            unlockAudio();
+            setMuted(!muted);
+            setMutedState(!muted);
+          }}
+        >
+          {muted ? "Sound off" : "Sound on"}
+        </button>
+      </div>
+
+      {how && (
+        <div className="how" role="dialog" aria-label="How it works">
+          <ol>
+            <li>
+              <strong>Left hand spells the chord’s letter.</strong> Make an ASL letter from A to G and hold it. The synth plays for
+              as long as you hold it.
+            </li>
+            <li>
+              <strong>Right hand picks the chord type.</strong> A fist is major, one finger minor, two a 7th, three a major 7th, an
+              open hand sus4.
+            </li>
+            <li>
+              <strong>Tilt your right hand</strong> to the left for flat, to the right for sharp.
+            </li>
+            <li>
+              <strong>No camera?</strong> Hold a letter in the key with your mouse, or hold A–G on your keyboard. Keys 1–5 pick the
+              chord type, − and = make it flat or sharp, 0 resets.
+            </li>
+          </ol>
+          <p>Your video never leaves this device.</p>
+          <button type="button" className="pill-btn" data-hand-target onClick={() => setHow(false)}>
+            Got it
+          </button>
+        </div>
+      )}
+
+      <header className="synth__head">
+        <h1>{song ? song.title : "Free play"}</h1>
+        {song && <p className="synth__artist">{song.original}</p>}
+        <p className="synth__group">
+          Sensasians {CONCERT.term.replace("Fall 20", "F")}
+        </p>
+      </header>
+
+      <div className="synth__keys">
+        <LetterKey
+          active={letter}
+          open={open.key}
+          onToggle={() => toggle("key")}
+          onPress={(l) => {
+            unlockAudio();
+            setPressLetter(l);
+          }}
+        />
+        <ModifierKey
+          quality={quality}
+          acc={acc}
+          open={open.mods}
+          onToggle={() => toggle("mods")}
+          onQuality={setPickQuality}
+          onAcc={setPickAcc}
+        />
+      </div>
+
+      {song && chart && (
+        <div className="synth__tabs">
+          <TabsPanel
+            songId={song.id}
+            open={open.tabs}
+            onToggle={() => toggle("tabs")}
+            bar={bar}
+            playing={playing}
+            matched={matched}
+            onPlay={() => {
+              unlockAudio();
+              setPlaying((p) => !p);
+            }}
+            onSeek={seek}
+          />
+        </div>
+      )}
+
+      <div className="synth__now" aria-live="polite">
+        {chord && (
+          <p className="now__chord" data-on-target={onTarget || undefined}>
+            {chordName(chord)}
+          </p>
+        )}
+        <p className="now__hint">
+          {want
+            ? `Bar ${bar + 1}: ${chartName(want.root, want.q)}${onTarget ? " ✓" : ""}`
+            : chord
+              ? "Playing"
+              : video
+                ? "Show a letter with your left hand"
+                : "Hold a letter in the key, or A–G on your keyboard"}
+        </p>
+      </div>
+
+      <button type="button" className="pill-btn synth__back" data-hand-target onClick={onBack}>
+        Pick a new song
+      </button>
+
+      <div ref={chipL} className="hand-chip" aria-hidden="true" />
+      <div ref={chipR} className="hand-chip hand-chip--right" aria-hidden="true" />
+      <Overlay ref={overlay} />
+    </main>
+  );
+}
