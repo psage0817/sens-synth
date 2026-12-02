@@ -146,16 +146,6 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     addEventListener("pointercancel", up);
 
     const heart = heartWatcher();
-    const swipeBuf: { t: number; pos: number }[] = [];
-    let lastSwipe = { t: -1e9, dir: 0 };
-    // Where pointing scrolls: the song list column, the sidebar, or (stacks) open space.
-    const scrollAxis = (under: Element | null, x: number): "stack" | "column" | "sidebar" | null => {
-      if (under?.closest(".sidebar")) return "sidebar";
-      const list = document.querySelector(".list-stage");
-      if (list) return x < list.getBoundingClientRect().right + 140 ? "column" : null;
-      if (under?.closest("[data-hand-target]:not(.sheet--title), .tweaks, .concert")) return null;
-      return "stack";
-    };
 
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
@@ -176,30 +166,10 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
           target?.setAttribute("data-hover", "");
           hovered = target;
         }
-        // Two-finger swipes step through the list, one song per swipe, like
-        // flicking through short videos. Slow or small movement with two
-        // fingers up does nothing, so the list never sticks to the hand, and
-        // the hand coming back after a swipe isn't read as a swipe back.
-        const canScroll = ptr.twoUp && !ptr.pressing && ptr.age > 500;
-        const axis = canScroll ? scrollAxis(under, ptr.x) : null;
-        if (!axis) swipeBuf.length = 0;
-        else {
-          // position along the list's direction; bigger = toward the next song
-          const pos = axis === "stack" ? -(ptr.x * STACK_AXIS.x + ptr.y * STACK_AXIS.y) : -ptr.y;
-          swipeBuf.push({ t: now, pos });
-          while (swipeBuf.length > 2 && now - swipeBuf[0].t > 260) swipeBuf.shift();
-          const moved = pos - swipeBuf[0].pos;
-          const secs = Math.max((now - swipeBuf[0].t) / 1000, 1 / 60);
-          const speed = Math.abs(moved) / secs;
-          const dir = Math.sign(moved);
-          // for a moment after a swipe, the hand drifting back the other way
-          // only counts if it's a clearly deliberate, faster swipe
-          const returning = dir === -lastSwipe.dir && now - lastSwipe.t < 1200 && speed < 950;
-          if (Math.abs(moved) > 70 && speed > 450 && now - lastSwipe.t > 380 && !returning) {
-            scroller.step(dir);
-            lastSwipe = { t: now, dir };
-            swipeBuf.length = 0;
-          }
+        // A two-finger swipe (read by the hand tracker) moves one song.
+        if (ptr.swipe) {
+          scroller.step(ptr.swipe);
+          ptr.swipe = 0;
         }
         // Pinch thumb and index together to click what the cursor is on.
         if (ptr.pressed) {
@@ -216,7 +186,6 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
           hovered.removeAttribute("data-hover");
           hovered = null;
         }
-        swipeBuf.length = 0;
       }
 
       const p = scroller.tick(dt);
@@ -242,7 +211,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
   const [hintLong, hintShort] = !video
     ? ["Drag, scroll or use the arrow keys to browse · Click a song to pick it", "Drag to browse, tap to pick"]
     : handSeen
-      ? ["Pinch thumb and finger on a song to pick it · Swipe two fingers up or down to move", "Pinch to pick · swipe two fingers to move"]
+      ? ["Pinch a song to pick it · Swipe two fingers, or pinch the arrows, to move", "Pinch to pick · swipe two fingers or pinch the arrows"]
       : ["Raise a hand and point to browse", "Raise a hand to browse"];
 
   return (
@@ -293,6 +262,19 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
           <span className="hint__short">{hintShort}</span>
         </p>
       )}
+
+      <div className={`song-nav song-nav--${gallery}`} role="group" aria-label="Move through the songs">
+        <button type="button" data-hand-target aria-label="Previous song" disabled={active === 0} onClick={() => scroller.step(-1)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 15l6-6 6 6" />
+          </svg>
+        </button>
+        <button type="button" data-hand-target aria-label="Next song" disabled={active === SONGS.length - 1} onClick={() => scroller.step(1)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M6 9l6 6 6-6" />
+          </svg>
+        </button>
+      </div>
 
       <div className="gallery-switch" role="group" aria-label="Gallery style">
         {(["stacks", "list"] as const).map((g) => (

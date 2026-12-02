@@ -642,6 +642,68 @@ button {
   text-overflow: ellipsis;
 }
 
+/* ---------- previous / next (pinch them, or click) ---------------------- */
+
+.song-nav {
+  position: absolute;
+  z-index: 4;
+  display: grid;
+  gap: 10px;
+}
+
+/* beside the list, centred on the selected song */
+.song-nav--list {
+  left: calc(var(--edge) + min(460px, 48vw) + 12px);
+  top: calc(46vh + 42px);
+  transform: translateY(-50%);
+}
+
+/* under the sidebar in the stacks view */
+.song-nav--stacks {
+  left: var(--edge);
+  bottom: clamp(18px, 3.4vh, 32px);
+  grid-auto-flow: column;
+}
+
+.song-nav button {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--veil-strong);
+  color: var(--white);
+  transition: background-color 160ms var(--ease-out), transform 160ms var(--ease-out), opacity 160ms var(--ease-out);
+}
+
+.song-nav button svg {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.song-nav button[data-hover] {
+  background: var(--sheet);
+  color: var(--ink);
+  transform: scale(1.08);
+}
+
+.song-nav button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .song-nav button:hover:not(:disabled) {
+    background: var(--sheet);
+    color: var(--ink);
+  }
+}
+
 /* ---------- hint + switch ---------------------------------------------- */
 
 .hint {
@@ -1580,6 +1642,13 @@ button {
   }
   .hint__long {
     display: none;
+  }
+  .song-nav--list {
+    left: auto;
+    right: var(--edge);
+  }
+  .song-nav--stacks {
+    bottom: 76px;
   }
   .hint__short {
     display: inline;

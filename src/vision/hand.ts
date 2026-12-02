@@ -55,6 +55,10 @@ export type HandPointer = {
   twoUp: boolean;
   /** ms since this hand came into view */
   age: number;
+  /** a two-finger swipe just happened: +1 up (next), -1 down (previous); consume, then set 0 */
+  swipe: number;
+  /** two fingers seen recently: swiping, so pinches don't count */
+  swiping: boolean;
 };
 
 const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -81,8 +85,15 @@ export function createHandPointer() {
   const history: { t: number; x: number; y: number }[] = [];
   const state: HandPointer = {
     present: false, x: 0, y: 0, pointing: false, dwell: 0, pressing: false, pressed: false,
-    pressAt: { x: 0, y: 0 }, ready: false, twoUp: false, age: 0,
+    pressAt: { x: 0, y: 0 }, ready: false, twoUp: false, age: 0, swipe: 0, swiping: false,
   };
+  // Two-finger swipes, measured on the middle of the hand (it blurs far less
+  // than fingertips) from raw camera frames, in palm lengths so distance from
+  // the camera doesn't matter. Two fingers keep swipe mode on for a moment,
+  // so a blurry frame mid-swipe doesn't cancel it.
+  let swipeModeUntil = 0;
+  const swipeBuf: { t: number; y: number }[] = [];
+  let lastSwipe = { t: -1e9, dir: 0 };
 
   return {
     state,
@@ -90,7 +101,8 @@ export function createHandPointer() {
     frame(hand: Pt[] | null, t: number) {
       if (!hand) {
         if (++lost > 6) {
-          Object.assign(state, { present: false, pointing: false, pressing: false, twoUp: false, ready: false, dwell: 0 });
+          Object.assign(state, { present: false, pointing: false, pressing: false, twoUp: false, ready: false, dwell: 0, swiping: false });
+          swipeBuf.length = 0;
           pointingVotes = twoVotes = closeVotes = 0;
           target = null;
           fx.reset();
@@ -106,7 +118,7 @@ export function createHandPointer() {
 
       const palm = d(hand[0], hand[9]) || 1;
       const gap = d(hand[4], hand[8]) / palm;
-      state.dwell = state.pressing ? 1 : state.twoUp ? 0 : Math.max(0, Math.min(1, (START - gap) / (START - CLOSE)));
+      state.dwell = state.pressing ? 1 : state.swiping ? 0 : Math.max(0, Math.min(1, (START - gap) / (START - CLOSE)));
 
       if (!state.pressing) {
         // Not a click: while scrolling with two fingers (or just after), or
@@ -114,7 +126,7 @@ export function createHandPointer() {
         // that's nearly still.
         const recent = history.find((h) => t - h.t <= 120) ?? history[0];
         const speed = Math.hypot(raw.x - recent.x, raw.y - recent.y) / Math.max((t - recent.t) / 1000, 1 / 60);
-        const scrolling = state.twoUp || t - lastTwoUp < 400;
+        const scrolling = state.swiping || t - lastTwoUp < 400;
         const blocked = scrolling || speed > 700;
         // three frames in a row closed (~0.1 s), so a brush or a tracker
         // flicker can't click
@@ -145,6 +157,25 @@ export function createHandPointer() {
       if (twoVotes >= 2) state.twoUp = true;
       if (twoVotes <= -2) state.twoUp = false;
       if (state.twoUp || twoNow) lastTwoUp = t;
+
+      if (twoNow) swipeModeUntil = t + 450;
+      state.swiping = t < swipeModeUntil && state.age > 400;
+      if (state.swiping) {
+        const y = hand[9].y / palm; // middle knuckle, in palm lengths
+        swipeBuf.push({ t, y });
+        while (swipeBuf.length > 2 && t - swipeBuf[0].t > 320) swipeBuf.shift();
+        const moved = swipeBuf[0].y - y; // positive = hand moved up
+        const secs = Math.max((t - swipeBuf[0].t) / 1000, 1 / 60);
+        const speed = Math.abs(moved) / secs;
+        const dir = Math.sign(moved);
+        // the hand drifting back after a swipe only counts if it's clearly faster
+        const returning = dir === -lastSwipe.dir && t - lastSwipe.t < 1100 && speed < 5;
+        if (Math.abs(moved) > 0.5 && speed > 2.2 && t - lastSwipe.t > 330 && !returning) {
+          state.swipe = dir;
+          lastSwipe = { t, dir };
+          swipeBuf.length = 0;
+        }
+      } else swipeBuf.length = 0;
       const pointingNow = isUp(hand, 6, 8) && !isUp(hand, 10, 12);
       pointingVotes = Math.max(-2, Math.min(2, pointingVotes + (pointingNow ? 1 : -1)));
       if (pointingVotes >= 2) state.pointing = true;
