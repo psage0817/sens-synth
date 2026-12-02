@@ -35,6 +35,17 @@ const saveOpen = (k: string, v: boolean) => {
 const KEYS: Record<string, Letter> = { a: "A", b: "B", c: "C", d: "D", e: "E", f: "F", g: "G" };
 const QKEYS: Record<string, Quality> = { "1": "maj", "2": "m", "3": "7", "4": "maj7", "5": "sus4" };
 
+function Switch(props: { on: boolean; label: string; title?: string; onToggle(): void }) {
+  return (
+    <button type="button" role="switch" aria-checked={props.on} className="switch" data-hand-target title={props.title} onClick={props.onToggle}>
+      <span className="switch__track" aria-hidden="true">
+        <span className="switch__knob" />
+      </span>
+      {props.label}
+    </button>
+  );
+}
+
 export function Synth({ video, songIndex, onBack }: Props) {
   const song = songIndex === null ? null : SONGS[songIndex];
   const chart = song ? chartFor(song.id) : null;
@@ -303,49 +314,40 @@ export function Synth({ video, songIndex, onBack }: Props) {
         <button type="button" className="pill-btn" data-hand-target aria-expanded={how} onClick={() => setHow((v) => !v)}>
           How it works
         </button>
-        <button
-          type="button"
-          className="pill-btn"
-          data-hand-target
-          aria-pressed={muted}
-          onClick={() => {
-            unlockAudio();
-            setMuted(!muted);
-            setMutedState(!muted);
-          }}
-        >
-          {muted ? "Sound off" : "Sound on"}
-        </button>
-        <button
-          type="button"
-          className="pill-btn"
-          data-hand-target
-          aria-pressed={swapped}
-          title="Spell letters with your right hand and use your left for chord type"
-          onClick={() =>
-            setSwapped((v) => {
-              saveOpen("swap-hands", !v);
-              return !v;
-            })
-          }
-        >
-          {swapped ? "Letters: right hand" : "Letters: left hand"}
-        </button>
-        <button
-          type="button"
-          className="pill-btn"
-          data-hand-target
-          aria-pressed={latch}
-          title="Keep the last chord ringing while you change shape"
-          onClick={() =>
-            setLatch((v) => {
-              saveOpen("hold-chord", !v);
-              return !v;
-            })
-          }
-        >
-          Hold chord
-        </button>
+        {/* settings: real on/off switches, so you can see what's on */}
+        <div className="settings" role="group" aria-label="Settings">
+          <Switch
+            on={!muted}
+            label="Sound"
+            onToggle={() => {
+              unlockAudio();
+              setMuted(!muted);
+              setMutedState(!muted);
+            }}
+          />
+          <Switch
+            on={latch}
+            label="Hold chord"
+            title="Keep the last chord ringing while you change shape"
+            onToggle={() =>
+              setLatch((v) => {
+                saveOpen("hold-chord", !v);
+                return !v;
+              })
+            }
+          />
+          <Switch
+            on={swapped}
+            label="Letters on right hand"
+            title="Spell letters with your right hand and use your left for chord type"
+            onToggle={() =>
+              setSwapped((v) => {
+                saveOpen("swap-hands", !v);
+                return !v;
+              })
+            }
+          />
+        </div>
       </div>
 
       {how && (
@@ -361,7 +363,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
             </li>
             <li>
               <strong>Tilt that same hand</strong> to the left for flat, to the right for sharp, while keeping its chord shape. A
-              tilted fist is a flat major; a tilted open hand is a flat sus4. Mixed up? “Letters: left hand” at the
+              tilted fist is a flat major; a tilted open hand is a flat sus4. Mixed up? “Letters on right hand” at the
               top switches which hand does what.
             </li>
             <li>

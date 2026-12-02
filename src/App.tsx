@@ -4,6 +4,8 @@ import { TweaksPanel } from "./components/TweaksPanel";
 import { Synth } from "./screens/Synth";
 import { Tutorial } from "./screens/Tutorial";
 import { unlockAudio } from "./audio";
+import { LetterGlyph } from "./components/HandGlyph";
+import { LETTERS } from "./music";
 import { loadModels } from "./vision/tracker";
 import { PREVIEW, applyCss, showTweaks, subscribe, tweaks } from "./tweaks";
 
@@ -67,22 +69,35 @@ export function App() {
 
       {(phase.at === "gate" || phase.at === "starting") && (
         <main className="gate">
-          <img className="gate__logo" src="brand/panda.jpg" alt="WashU Sensasians logo" width={224} height={224} />
-          <h1 className="gate__title">Play Sensasians songs with your hands!</h1>
-          <p className="gate__lede">
-            The gestures are based off of ASL and the synth plays them.
+          <p className="gate__brand">
+            <img src="brand/panda.jpg" alt="" width={44} height={44} />
+            WashU Sensasians
           </p>
-          <button type="button" className="btn btn--primary" onClick={start} disabled={phase.at === "starting"}>
-            {phase.at === "starting" ? "Starting camera…" : "Turn on camera"}
-          </button>
-          {phase.at === "gate" && phase.error && (
-            <p className="gate__error" role="alert">
-              {phase.error}
-            </p>
-          )}
-          <button type="button" className="btn btn--quiet" onClick={() => setPhase({ at: "picker" })}>
-            Browse without a camera
-          </button>
+          <div className="gate__main">
+            <h1 className="gate__title">Play Sensasians songs with your hands!</h1>
+            <p className="gate__lede">The gestures are based off of ASL and the synth plays them.</p>
+            <div className="gate__actions">
+              <button type="button" className="btn btn--primary" onClick={start} disabled={phase.at === "starting"}>
+                {phase.at === "starting" ? "Starting camera…" : "Turn on camera"}
+              </button>
+              <button type="button" className="btn btn--quiet" onClick={() => setPhase({ at: "picker" })}>
+                Browse without a camera
+              </button>
+            </div>
+            {phase.at === "gate" && phase.error && (
+              <p className="gate__error" role="alert">
+                {phase.error}
+              </p>
+            )}
+          </div>
+          <ol className="gate__key" aria-label="The ASL key: letters A to G">
+            {LETTERS.map((l) => (
+              <li key={l}>
+                <LetterGlyph letter={l} />
+                <span>{l}</span>
+              </li>
+            ))}
+          </ol>
         </main>
       )}
 

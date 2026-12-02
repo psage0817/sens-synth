@@ -200,7 +200,7 @@ export function Picker({ video, onPick }: Props) {
       <header className="picker__head">
         <h1>Pick a Sensasians song!</h1>
         <button type="button" className="scratch" data-hand-target onClick={() => pick(null)}>
-          (or, start from scratch)
+          Or start from scratch
         </button>
         <p className="picker__concert">
           {season.term} · {season.name}

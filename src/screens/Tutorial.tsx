@@ -23,6 +23,8 @@ const STEPS = [
 export function Tutorial({ video, onDone }: Props) {
   const overlay = useRef<OverlayHandle>(null);
   const [handSeen, setHandSeen] = useState(false);
+  // each step ticks itself off the first time you do it
+  const [done, setDone] = useState<boolean[]>([false, false, false]);
 
   useEffect(() => {
     let latest: Frame | null = null;
@@ -31,6 +33,14 @@ export function Tutorial({ video, onDone }: Props) {
     const pointer = createHandPointer();
     let hovered: Element | null = null;
     let seen = false;
+    let travelled = 0;
+    let lastPt: { x: number; y: number } | null = null;
+    const ticked = [false, false, false];
+    const tick = (i: number) => {
+      if (ticked[i]) return;
+      ticked[i] = true;
+      setDone([...ticked]);
+    };
     let last = performance.now();
     let raf = 0;
     const loop = (now: number) => {
@@ -42,6 +52,15 @@ export function Tutorial({ video, onDone }: Props) {
       consumed = f;
       const ptr = pointer.tick(dt);
       if (ptr.present && !seen) ((seen = true), setHandSeen(true));
+      if (ptr.present) {
+        if (lastPt) travelled += Math.hypot(ptr.x - lastPt.x, ptr.y - lastPt.y);
+        lastPt = { x: ptr.x, y: ptr.y };
+        if (travelled > 220) tick(0);
+      }
+      if (ptr.swipe) {
+        ptr.swipe = 0;
+        tick(2);
+      }
       const target = ptr.present ? document.elementFromPoint(ptr.x, ptr.y)?.closest("[data-hand-target]") ?? null : null;
       if (target !== hovered) {
         hovered?.removeAttribute("data-hover");
@@ -50,6 +69,7 @@ export function Tutorial({ video, onDone }: Props) {
       }
       if (ptr.pressed) {
         ptr.pressed = false;
+        tick(1);
         const hit = document.elementFromPoint(ptr.pressAt.x, ptr.pressAt.y)?.closest("[data-hand-target]");
         if (hit instanceof HTMLElement) hit.click();
       }
@@ -69,13 +89,21 @@ export function Tutorial({ video, onDone }: Props) {
         <h1 id="tutorial-title">How to pick a song</h1>
         <p className="tutorial__lede">Pinch the button below to start.</p>
         <ol className="tutorial__steps">
-          {STEPS.map((s) => (
-            <li key={s.title}>
+          {STEPS.map((s, i) => (
+            <li key={s.title} data-done={done[i] || undefined}>
               <span className="glyph tutorial__glyph" aria-hidden="true">
                 <img src={src(s.hand)} alt="" draggable={false} />
               </span>
-              <h2>{s.title}</h2>
-              <p>{s.body}</p>
+              <span className="tutorial__text">
+                <h2>{s.title}</h2>
+                <p>{s.body}</p>
+              </span>
+              <span className="tutorial__check" aria-label={done[i] ? "Done" : "Not tried yet"}>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10" />
+                  <path d="M7.5 12.5l3 3 6-6.5" />
+                </svg>
+              </span>
             </li>
           ))}
         </ol>
