@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Picker, type GalleryKind } from "./screens/Picker";
 import { TweaksPanel } from "./components/TweaksPanel";
 import { Synth } from "./screens/Synth";
+import { Tutorial } from "./screens/Tutorial";
 import { unlockAudio } from "./audio";
 import { loadModels } from "./vision/tracker";
 import { PREVIEW, applyCss, showTweaks, subscribe, tweaks } from "./tweaks";
@@ -9,6 +10,7 @@ import { PREVIEW, applyCss, showTweaks, subscribe, tweaks } from "./tweaks";
 type Phase =
   | { at: "gate"; error?: string }
   | { at: "starting" }
+  | { at: "tutorial" }
   | { at: "picker" }
   | { at: "next"; song: number | null };
 
@@ -46,7 +48,7 @@ export function App() {
   const start = async () => {
     unlockAudio();
     if (PREVIEW) {
-      setPhase({ at: "picker" });
+      setPhase({ at: "tutorial" });
       return;
     }
     setPhase({ at: "starting" });
@@ -60,7 +62,7 @@ export function App() {
       await v.play();
       await loadModels();
       setCamera(true);
-      setPhase({ at: "picker" });
+      setPhase({ at: "tutorial" });
     } catch (e) {
       const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
       setPhase({
@@ -73,7 +75,7 @@ export function App() {
   };
 
   const screen = phase.at === "starting" ? "gate" : phase.at;
-  const standin = !camera && tweaksOn && backdrop === "camera" && (phase.at === "picker" || phase.at === "next");
+  const standin = !camera && tweaksOn && backdrop === "camera" && phase.at !== "gate" && phase.at !== "starting";
 
   return (
     <div className="app" data-camera={camera || undefined} data-standin={standin || undefined}>
@@ -101,6 +103,10 @@ export function App() {
         </main>
       )}
 
+      {phase.at === "tutorial" && (
+        <Tutorial video={camera ? video.current : null} onDone={() => setPhase({ at: "picker" })} />
+      )}
+
       {phase.at === "picker" && (
         <Picker
           video={camera ? video.current : null}
@@ -120,7 +126,9 @@ export function App() {
           onGallery={setGallery}
           screen={screen}
           onScreen={(s) =>
-            setPhase(s === "next" ? { at: "next", song: 2 } : s === "gate" ? { at: "gate" } : { at: "picker" })
+            setPhase(
+              s === "next" ? { at: "next", song: 2 } : s === "gate" ? { at: "gate" } : s === "tutorial" ? { at: "tutorial" } : { at: "picker" },
+            )
           }
         />
       )}

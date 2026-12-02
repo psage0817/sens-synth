@@ -5,8 +5,8 @@ import type { GalleryKind } from "../screens/Picker";
 type Props = {
   gallery: GalleryKind;
   onGallery(g: GalleryKind): void;
-  screen: "gate" | "picker" | "next";
-  onScreen(s: "gate" | "picker" | "next"): void;
+  screen: "gate" | "tutorial" | "picker" | "next";
+  onScreen(s: "gate" | "tutorial" | "picker" | "next"): void;
 };
 
 function Segmented<T extends string>(props: {
@@ -91,7 +91,8 @@ export function TweaksPanel({ gallery, onGallery, screen, onScreen }: Props) {
               label="Show"
               value={screen}
               options={[
-                ["gate", "Camera gate"],
+                ["gate", "Camera"],
+                ["tutorial", "How-to"],
                 ["picker", "Picker"],
                 ["next", "Synth"],
               ]}

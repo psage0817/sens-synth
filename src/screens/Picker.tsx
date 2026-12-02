@@ -209,7 +209,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
           scroller.fling(songsPerSec * SCROLL_GAIN);
           swipe = null;
         }
-        // Tap the fingertip toward the screen to press what it points at.
+        // Pinch thumb and index together to click what the cursor is on.
         if (ptr.pressed) {
           ptr.pressed = false;
           if (swipe) (scroller.release(), (swipe = null));
@@ -250,7 +250,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
   const [hintLong, hintShort] = !video
     ? ["Drag, scroll or use the arrow keys to browse · Click a song to pick it", "Drag to browse, tap to pick"]
     : handSeen
-      ? ["Two fingers up to scroll · Point at a song, then push toward the screen to pick it", "Two fingers to scroll · point and push to pick"]
+      ? ["Pinch thumb and finger on a song to pick it · Two fingers up to scroll", "Pinch to pick · two fingers to scroll"]
       : ["Raise a hand and point to browse", "Raise a hand to browse"];
 
   return (

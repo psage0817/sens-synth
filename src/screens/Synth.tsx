@@ -205,7 +205,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
         const qName = q ? QUALITIES.find((x) => x.q === q)!.name : "…";
         place(chipR.current, R?.pts, R ? `${qName}${a === "flat" ? " · ♭" : a === "sharp" ? " · ♯" : ""}` : "");
       }
-      // One hand alone works the buttons: point at one and tap toward the screen.
+      // One hand alone works the buttons: move over one and pinch.
       // With both hands up you're playing, so the cursor steps aside.
       const one = f && f.hands.length === 1 ? f.hands[0].pts : null;
       if (fresh || !f) pointer.frame(one, f?.t ?? now);
@@ -217,7 +217,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
         target?.setAttribute("data-hover", "");
         hovered = target;
       }
-      // Tap toward the screen to press what the fingertip points at.
+      // Pinch to click what the cursor is on.
       if (ptr.pressed) {
         ptr.pressed = false;
         const hit = document.elementFromPoint(ptr.pressAt.x, ptr.pressAt.y)?.closest("[data-hand-target]");
@@ -363,8 +363,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
               chord to keep it ringing until your next chord. In a song, the dashed outlines in the key show the next chord.
             </li>
             <li>
-              <strong>To press a button,</strong> point at it with one hand, hold still until the ring turns lilac, then push your
-              hand (or tap your fingertip) toward the screen, like pressing a lift button.
+              <strong>To press a button,</strong> move one hand over it and pinch your thumb and index finger together.
             </li>
             <li>
               <strong>No camera?</strong> Hold a letter in the key with your mouse, or hold A–G on your keyboard. Keys 1–5 pick the
