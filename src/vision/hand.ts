@@ -49,6 +49,8 @@ export type HandPointer = {
   /** a completed tap: press whatever is at pressAt (consume, then clear) */
   pressed: boolean;
   pressAt: Pt;
+  /** the hand has been still long enough that a tap would count */
+  ready: boolean;
 };
 
 const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -60,19 +62,29 @@ export function createHandPointer() {
   let target: Pt | null = null;
   let lost = 0;
   let pointingVotes = 0;
-  const state: HandPointer = { present: false, x: 0, y: 0, pointing: false, dwell: 0, pressing: false, pressed: false, pressAt: { x: 0, y: 0 } };
-  // Tap detection: a pointing finger tapped toward the screen looks shorter
-  // to the camera for a moment. Compare its length with its recent straight length.
+  const state: HandPointer = { present: false, x: 0, y: 0, pointing: false, dwell: 0, pressing: false, pressed: false, pressAt: { x: 0, y: 0 }, ready: false };
+  // Tap detection. A pointing finger tapped toward the screen looks shorter
+  // to the camera for a moment, but so does a finger on a hand that's moving
+  // or turning. So a tap only counts when:
+  //  1. the hand was settled (knuckles still) for a moment beforehand,
+  //  2. the finger dips well below its straight length while the knuckles
+  //     stay put (only the fingertip moves), and
+  //  3. it comes back up quickly, like a button press.
   let reach = 0; // recent straight index length / palm
   let pressStart = 0;
+  let knuckleAtPress: Pt | null = null;
   let frozen: Pt | null = null;
   const history: { t: number; x: number; y: number }[] = [];
+  const knuckles: { t: number; p: Pt }[] = [];
+  const SETTLE_MS = 300;
 
   return {
     state,
     /** Feed a new camera frame (or null when no hand is seen). */
     frame(hand: Pt[] | null, t: number) {
       if (!hand) {
+        knuckles.length = 0;
+        state.ready = false;
         if (++lost > 6) {
           state.present = false;
           state.pressing = false;
@@ -94,28 +106,40 @@ export function createHandPointer() {
       const palm = d(hand[0], hand[9]) || 1;
       const len = d(hand[5], hand[8]) / palm;
       const others = !isUp(hand, 10, 12) && !isUp(hand, 14, 16) && !isUp(hand, 18, 20);
+
+      // Is the hand settled? Track the index knuckle over the last moment.
+      knuckles.push({ t, p: { ...hand[5] } });
+      while (knuckles.length > 2 && t - knuckles[0].t > SETTLE_MS) knuckles.shift();
+      const spread = knuckles.reduce((m, k) => Math.max(m, d(k.p, hand[5])), 0) / palm;
+      const settled = t - knuckles[0].t >= SETTLE_MS * 0.8 && spread < 0.14;
+      state.ready = state.pointing && settled && !state.pressing;
+
       if (!state.pressing) {
-        if (state.pointing && others) reach = Math.max(len, reach * 0.985 + len * 0.015);
-        // tap begins: the finger drops below 72% of its straight length
-        if (state.pointing && reach > 0.5 && len < reach * 0.72) {
+        if (state.pointing && others && settled) reach = Math.max(len, reach * 0.985 + len * 0.015);
+        // tap begins: settled hand, finger drops below 65% of its straight length
+        if (state.pointing && settled && reach > 0.5 && len < reach * 0.65) {
           state.pressing = true;
           pressStart = t;
+          knuckleAtPress = { ...hand[5] };
           // where you were pointing just before the finger started to dip
           const before = history.find((h) => t - h.t <= 160) ?? history[0];
           frozen = { x: before.x, y: before.y };
         }
       } else {
-        state.dwell = Math.min(1, (reach - len) / (reach * 0.28));
-        if (len > reach * 0.86) {
-          // finger came back up: that was a tap
+        state.dwell = Math.min(1, (reach - len) / (reach * 0.35));
+        const handMoved = knuckleAtPress ? d(knuckleAtPress, hand[5]) / palm > 0.22 : false;
+        if (handMoved || t - pressStart > 650) {
+          // the whole hand moved, or the finger stayed down: not a tap
           state.pressing = false;
-          state.pressed = t - pressStart < 700;
+          frozen = null;
+          knuckles.length = 0;
+        } else if (len > reach * 0.85) {
+          // finger came back up quickly with the hand still: that's a press
+          state.pressing = false;
+          state.pressed = t - pressStart >= 80;
           if (frozen) state.pressAt = frozen;
           frozen = null;
-        } else if (t - pressStart > 900) {
-          // held down too long: it's a fist or another sign, not a tap
-          state.pressing = false;
-          frozen = null;
+          knuckles.length = 0; // settle again before another press
         }
       }
       if (!state.pressing) state.dwell = 0;

@@ -86,6 +86,7 @@ export const Overlay = forwardRef<OverlayHandle>(function Overlay(_, ref) {
         cur.style.opacity = ptr.present ? "1" : "0";
         cur.style.transform = `translate3d(${ptr.x.toFixed(1)}px, ${ptr.y.toFixed(1)}px, 0)`;
         cur.toggleAttribute("data-pointing", ptr.pointing);
+        cur.toggleAttribute("data-ready", ptr.ready || ptr.pressing);
         ring.current?.setAttribute("stroke-dashoffset", String((RING * (1 - ptr.dwell)).toFixed(2)));
       }
     },

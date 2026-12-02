@@ -245,7 +245,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
   const [hintLong, hintShort] = !video
     ? ["Drag, scroll or use the arrow keys to browse · Click a song to pick it", "Drag to browse, tap to pick"]
     : handSeen
-      ? ["Point and move your finger to scroll · Tap toward the screen on a song to pick it", "Point to scroll, tap to pick"]
+      ? ["Point and move your finger to scroll · Stop on a song, then tap toward the screen to pick it", "Point to scroll · stop, then tap to pick"]
       : ["Raise a hand and point to browse", "Raise a hand to browse"];
 
   return (

@@ -308,7 +308,8 @@ export function Synth({ video, songIndex, onBack }: Props) {
               top switches which hand does what.
             </li>
             <li>
-              <strong>To press a button,</strong> point at it with one hand and tap your fingertip toward the screen.
+              <strong>To press a button,</strong> point at it with one hand, hold still until the ring turns lilac, then tap your
+              fingertip toward the screen.
             </li>
             <li>
               <strong>No camera?</strong> Hold a letter in the key with your mouse, or hold A–G on your keyboard. Keys 1–5 pick the

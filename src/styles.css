@@ -725,6 +725,12 @@ button {
   transition: transform 160ms var(--ease-out), fill 160ms var(--ease-out);
 }
 
+/* settled and ready: a tap now will press */
+.hand-cursor[data-ready] .hand-cursor__base {
+  stroke: var(--sheet);
+  stroke-width: 3;
+}
+
 /* pointing: the cursor has hold of the list */
 .hand-cursor[data-pointing] .hand-cursor__dot {
   fill: var(--sheet);
