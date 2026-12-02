@@ -1101,6 +1101,13 @@ button {
   height: 46px;
 }
 
+/* the next chord in a song: get your hands ready */
+.key-row[data-next],
+.tilt[data-next] {
+  outline: 1.5px dashed var(--sheet);
+  outline-offset: -2px;
+}
+
 /* tabs */
 
 .panel--tabs .panel__body {
@@ -1318,6 +1325,23 @@ button {
   opacity: 0;
   pointer-events: none;
   transition: opacity 160ms var(--ease-out);
+}
+
+.panda-burst {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.panda-burst img {
+  position: absolute;
+  bottom: -50px;
+  border-radius: 50%;
+  object-fit: cover;
+  transform-origin: center;
+  box-shadow: 0 2px 8px rgba(20, 17, 24, 0.25);
 }
 
 /* ---------- small screens ---------------------------------------------- */

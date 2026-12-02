@@ -45,6 +45,7 @@ export function Panel(props: {
 export function LetterKey(props: {
   hand: string;
   mirror: boolean;
+  next: Letter | null;
   active: Letter | null;
   open: boolean;
   onToggle(): void;
@@ -58,6 +59,7 @@ export function LetterKey(props: {
             <button
               type="button"
               className="key-row"
+              data-next={props.next === l && props.active !== l ? "" : undefined}
               aria-pressed={props.active === l}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -77,6 +79,8 @@ export function LetterKey(props: {
 export function ModifierKey(props: {
   hand: string;
   mirror: boolean;
+  nextQ: Quality | null;
+  nextAcc: Accidental | null;
   quality: Quality;
   acc: Accidental;
   open: boolean;
@@ -93,6 +97,7 @@ export function ModifierKey(props: {
             <button
               type="button"
               className="key-row key-row--mod"
+              data-next={props.nextQ === q.q && props.quality !== q.q ? "" : undefined}
               aria-pressed={props.quality === q.q}
               onClick={() => props.onQuality(q.q)}
             >
@@ -112,6 +117,7 @@ export function ModifierKey(props: {
             key={a}
             type="button"
             className="tilt"
+            data-next={props.nextAcc === a && props.acc !== a ? "" : undefined}
             aria-pressed={props.acc === a}
             onClick={() => props.onAcc(a)}
           >

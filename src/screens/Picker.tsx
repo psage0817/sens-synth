@@ -6,6 +6,7 @@ import { ListGallery, LIST_ITEM_H } from "../components/ListGallery";
 import { Overlay, type OverlayHandle } from "../components/Overlay";
 import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
+import { burstPandas, heartWatcher } from "../easter";
 import { subscribe, tweaks } from "../tweaks";
 
 export type GalleryKind = "stacks" | "list";
@@ -143,6 +144,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     addEventListener("pointercancel", up);
 
     let parked: { x: number; y: number } | null = null;
+    const heart = heartWatcher();
     let lastPt = { x: 0, y: 0 };
     let still = 0;
     // Where pointing scrolls: the song list column, the sidebar, or (stacks) open space.
@@ -159,6 +161,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
       const dt = Math.min((now - last) / 1000, 0.25);
       last = now;
       const frame: Frame | null = latest;
+      if (frame && frame !== consumed && heart(frame.hands, frame.t)) burstPandas();
       if (frame !== consumed || !frame) pointer.frame(frame?.hand ?? null, frame?.t ?? now);
       consumed = frame;
       const ptr = pointer.tick(dt);

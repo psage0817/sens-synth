@@ -3,11 +3,12 @@ import { CONCERT, SONGS } from "../songs";
 import { LetterKey, ModifierKey } from "../components/KeyPanels";
 import { TabsPanel, chartFor, chordsInForce } from "../components/TabsPanel";
 import { Overlay, type OverlayHandle } from "../components/Overlay";
-import { chartName, chordName, sameChord, QUALITIES, type Accidental, type Chord, type Letter, type Quality } from "../music";
+import { chartName, chordName, parseRoot, sameChord, QUALITIES, type Accidental, type Chord, type Letter, type Quality } from "../music";
 import { isMuted, playChord, setMuted, tick, unlockAudio } from "../audio";
 import { readLetter, readQuality, readTilt, steady } from "../vision/signs";
 import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
+import { burstPandas, heartWatcher } from "../easter";
 
 type Props = {
   video: HTMLVideoElement | null;
@@ -62,6 +63,9 @@ export function Synth({ video, songIndex, onBack }: Props) {
   const swapRef = useRef(swapped);
   swapRef.current = swapped;
   const [muted, setMutedState] = useState(isMuted());
+  const [latch, setLatch] = useState(() => loadOpen("hold-chord", false));
+  const latchRef = useRef(latch);
+  latchRef.current = latch;
 
   // play-along
   const [playing, setPlaying] = useState(false);
@@ -134,6 +138,11 @@ export function Synth({ video, songIndex, onBack }: Props) {
     let last = performance.now();
     let lastFrame: Frame | null = null;
     let shown = { l: null as Letter | null, q: null as Quality | null, a: null as Accidental | null };
+    const heldL = { v: null as Letter | null, t: 0 };
+    const heldQ = { v: null as Quality | null, t: 0 };
+    const heldA = { v: null as Accidental | null, t: 0 };
+    let lastHands = 0;
+    const heart = heartWatcher();
     let hovered: Element | null = null;
 
     const place = (el: HTMLDivElement | null, pts: { x: number; y: number }[] | undefined, text: string) => {
@@ -167,17 +176,33 @@ export function Synth({ video, songIndex, onBack }: Props) {
         const letterSide = !swapRef.current;
         const L = sides.find((h) => h.left === letterSide);
         const R = sides.find((h) => h.left !== letterSide);
-        const l = L ? sL(readLetter(L.pts)) : sL(null);
+        // Between two shapes the hand passes through nothing in particular.
+        // Keep the last reading for a moment (or, with Hold chord on, until
+        // the next one) so the sound doesn't cut out or flash a wrong chord.
+        const t = f.t;
+        if (f.hands.length) lastHands = t;
+        const keep = <T,>(slot: { v: T | null; t: number }, v: T | null): T | null => {
+          if (v !== null) {
+            slot.v = v;
+            slot.t = t;
+            return v;
+          }
+          if (latchRef.current && slot.v !== null && t - lastHands < 2000) return slot.v;
+          if (t - slot.t < 380) return slot.v;
+          return (slot.v = null);
+        };
+        const l = keep(heldL, L ? sL(readLetter(L.pts)) : sL(null));
         const rq = R ? readQuality(R.pts) : null;
-        const q = rq === undefined ? shown.q : sQ(rq);
+        const q = keep(heldQ, rq === undefined ? heldQ.v : sQ(rq));
         if (R) tilt = readTilt(R.pts, tilt);
-        const a = R ? tilt : null;
+        const a = keep(heldA, R ? tilt : null);
+        if (heart(f.hands, t)) burstPandas();
         if (l !== shown.l) setHandLetter(l);
         if (q !== shown.q) setHandQuality(q);
         if (a !== shown.a) setHandAcc(a);
         shown = { l, q, a };
-        place(chipL.current, L?.pts, L ? `${l ?? "?"}` : "");
-        const qName = q ? QUALITIES.find((x) => x.q === q)!.name : "?";
+        place(chipL.current, L?.pts, L ? `${l ?? "…"}` : "");
+        const qName = q ? QUALITIES.find((x) => x.q === q)!.name : "…";
         place(chipR.current, R?.pts, R ? `${qName}${a === "flat" ? " · ♭" : a === "sharp" ? " · ♯" : ""}` : "");
       }
       // One hand alone works the buttons: point at one and tap toward the screen.
@@ -254,6 +279,16 @@ export function Synth({ video, songIndex, onBack }: Props) {
   };
 
   const want = chart ? inForce.current[bar] : null;
+  // The next different chord, so hands can get ready before the bar changes.
+  const next = (() => {
+    if (!want) return null;
+    for (let b = bar + 1; b < inForce.current.length; b++) {
+      const c = inForce.current[b];
+      if (c && (c.root !== want.root || c.q !== want.q)) return c;
+    }
+    return null;
+  })();
+  const nextRoot = next ? parseRoot(next.root) : null;
   const onTarget = !!(want && chord && sameChord(chord, want.root, want.q));
 
   return (
@@ -290,6 +325,21 @@ export function Synth({ video, songIndex, onBack }: Props) {
         >
           {swapped ? "Letters: right hand" : "Letters: left hand"}
         </button>
+        <button
+          type="button"
+          className="pill-btn"
+          data-hand-target
+          aria-pressed={latch}
+          title="Keep the last chord ringing while you change shape"
+          onClick={() =>
+            setLatch((v) => {
+              saveOpen("hold-chord", !v);
+              return !v;
+            })
+          }
+        >
+          Hold chord
+        </button>
       </div>
 
       {how && (
@@ -307,6 +357,10 @@ export function Synth({ video, songIndex, onBack }: Props) {
               <strong>Tilt that same hand</strong> to the left for flat, to the right for sharp, while keeping its chord shape. A
               tilted fist is a flat major; a tilted open hand is a flat sus4. Mixed up? “Letters: left hand” at the
               top switches which hand does what.
+            </li>
+            <li>
+              <strong>Changing chords?</strong> The sound carries over while your hands move between shapes. Turn on Hold
+              chord to keep it ringing until your next chord. In a song, the dashed outlines in the key show the next chord.
             </li>
             <li>
               <strong>To press a button,</strong> point at it with one hand, hold still until the ring turns lilac, then tap your
@@ -336,6 +390,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
         <LetterKey
           hand={swapped ? "Right hand" : "Left hand"}
           mirror={swapped}
+          next={nextRoot?.letter ?? null}
           active={letter}
           open={open.key}
           onToggle={() => toggle("key")}
@@ -347,6 +402,8 @@ export function Synth({ video, songIndex, onBack }: Props) {
         <ModifierKey
           hand={swapped ? "Left hand" : "Right hand"}
           mirror={!swapped}
+          nextQ={next?.q ?? null}
+          nextAcc={nextRoot?.acc ?? null}
           quality={quality}
           acc={acc}
           open={open.mods}
@@ -382,7 +439,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
         )}
         <p className="now__hint">
           {want
-            ? `Bar ${bar + 1}: ${chartName(want.root, want.q)}${onTarget ? " ✓" : ""}`
+            ? `Bar ${bar + 1}: ${chartName(want.root, want.q)}${onTarget ? " ✓" : ""}${next ? ` · next ${chartName(next.root, next.q)}` : ""}`
             : chord
               ? "Playing"
               : video
