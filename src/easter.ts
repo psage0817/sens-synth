@@ -51,7 +51,7 @@ export function heartWatcher(holdMs = 450, breakMs = 500) {
 /**
  * The finger heart: thumb tip crossed over the bent index finger, the other
  * three fingers curled. Returns where the top of the heart is, or null.
- * Thumb and index tips stay apart, so it never reads as a pinch.
+ * The thumb meets the index below its tip, so it never reads as a pinch.
  */
 export function fingerHeartAt(h: { x: number; y: number }[]): { x: number; y: number } | null {
   const palm = d(h[0], h[9]) || 1;
@@ -60,8 +60,8 @@ export function fingerHeartAt(h: { x: number; y: number }[]): { x: number; y: nu
   // index bent but reaching forward, not curled into the palm (that's a fist)
   if (d(h[8], h[0]) < d(h[6], h[0]) * 0.95) return null;
   const crossing = Math.min(d(h[4], h[6]), d(h[4], h[7])) / palm;
-  const tips = d(h[4], h[8]) / palm;
-  if (crossing > 0.32 || tips < 0.22) return null;
+  // the thumb crosses the index below its tip (in a pinch it meets the tip)
+  if (crossing > 0.32 || d(h[4], h[7]) >= d(h[4], h[8])) return null;
   // the top of the heart: just above where thumb and index cross
   const cx = (h[4].x + h[7].x) / 2;
   const cy = Math.min(h[4].y, h[7].y, h[8].y);

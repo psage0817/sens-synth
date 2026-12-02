@@ -55,9 +55,9 @@ export type HandPointer = {
   twoUp: boolean;
   /** ms since this hand came into view */
   age: number;
-  /** thumbs up / down: -1 previous song, +1 next song; consume, then set 0 */
+  /** pinky up / down: -1 previous song, +1 next song; consume, then set 0 */
   swipe: number;
-  /** a thumbs up / down is held */
+  /** a pinky up / down is held */
   swiping: boolean;
 };
 
@@ -68,7 +68,7 @@ const isUp = (h: Pt[], pip: number, tip: number) => d(h[tip], h[0]) > d(h[pip], 
 // touching them together clicks. Fingertips touching is easy for a webcam to
 // see (unlike moving toward the screen), and the point between them barely
 // moves as they close, so the click lands where you aimed.
-const CLOSE = 0.2; // thumb–index gap / palm length that counts as touching
+const CLOSE = 0.23; // thumb–index gap / palm length that counts as touching
 const OPEN = 0.42; // gap they must open past before the next click
 const START = 0.55; // the ring starts filling below this gap
 
@@ -80,17 +80,16 @@ export function createHandPointer() {
   let pointingVotes = 0;
   let twoVotes = 0;
   let closeVotes = 0;
-  let lastTwoUp = -1e9;
   let seenAt = 0;
   const history: { t: number; x: number; y: number }[] = [];
   const state: HandPointer = {
     present: false, x: 0, y: 0, pointing: false, dwell: 0, pressing: false, pressed: false,
     pressAt: { x: 0, y: 0 }, ready: false, twoUp: false, age: 0, swipe: 0, swiping: false,
   };
-  // Thumbs up / thumbs down moves through the list: a fist with the thumb
-  // pointing up or down. It's a still pose, so there's no stroke to undo
-  // (in the air, a swipe and the hand coming back look the same). Hold it
-  // and it repeats.
+  // Pinky up / pinky down moves through the list: the pinky out, the other
+  // fingers curled, pointing up or down. It's a still pose, so there's no
+  // stroke to undo (in the air, a swipe and the hand coming back look the
+  // same). Hold it and it repeats.
   let thumbVotes = 0; // + up, - down
   let thumbDir = 0;
   let nextStepAt = 0;
@@ -121,19 +120,20 @@ export function createHandPointer() {
       state.dwell = state.pressing ? 1 : state.swiping ? 0 : Math.max(0, Math.min(1, (START - gap) / (START - CLOSE)));
 
       if (!state.pressing) {
-        // Not a click: while scrolling with two fingers (or just after), or
-        // while the hand is moving fast. A real pinch is made on a hand
-        // that's nearly still.
+        // Not a click: while moving through the list with the pinky, or while
+        // the hand is moving fast. A real pinch is made on a nearly still hand.
         const recent = history.find((h) => t - h.t <= 120) ?? history[0];
         const speed = Math.hypot(raw.x - recent.x, raw.y - recent.y) / Math.max((t - recent.t) / 1000, 1 / 60);
-        const scrolling = state.swiping || t - lastTwoUp < 400;
-        const blocked = scrolling || speed > 700;
+        const blocked = state.swiping || speed > 900;
         // three frames in a row closed (~0.1 s), so a brush or a tracker
         // flicker can't click
-        // a pinch reaches the index toward the thumb; in a fist the curled
-        // index tip sits by the thumb too, and that mustn't click
-        const indexReaching = d(hand[8], hand[0]) > d(hand[6], hand[0]) * 0.95;
-        closeVotes = gap < CLOSE && !blocked && indexReaching ? closeVotes + 1 : 0;
+        // Not a pinch, even with the fingertips close:
+        //  - the index curled into the palm (a fist, or the pinky pose), or
+        //  - the thumb crossing the index lower down than its tip (a finger heart).
+        const indexCurled = d(hand[8], hand[0]) < d(hand[6], hand[0]) * 0.72;
+        const thumbOnTip = d(hand[4], hand[8]) <= d(hand[4], hand[7]);
+        const pinkyPose = isUp(hand, 18, 20) && !isUp(hand, 10, 12) && !isUp(hand, 14, 16);
+        closeVotes = gap < CLOSE && !blocked && !indexCurled && thumbOnTip && !pinkyPose ? closeVotes + 1 : 0;
         if (closeVotes >= 3) {
           state.pressing = true;
           state.pressed = true;
@@ -159,15 +159,15 @@ export function createHandPointer() {
       twoVotes = Math.max(-2, Math.min(2, twoVotes + (twoNow ? 1 : -1)));
       if (twoVotes >= 2) state.twoUp = true;
       if (twoVotes <= -2) state.twoUp = false;
-      if (state.twoUp || twoNow) lastTwoUp = t;
 
-      // thumbs up / down: four fingers curled, thumb out and pointing up or down
-      const curled = !isUp(hand, 6, 8) && !isUp(hand, 10, 12) && !isUp(hand, 14, 16) && !isUp(hand, 18, 20);
-      const tx = hand[4].x - hand[2].x;
-      const ty = hand[4].y - hand[2].y;
-      const tl = Math.hypot(tx, ty) || 1;
-      const thumbOut = d(hand[4], hand[5]) / palm > 0.45;
-      const pose = curled && thumbOut ? (ty / tl < -0.7 ? 1 : ty / tl > 0.7 ? -1 : 0) : 0;
+      // pinky up / down: pinky out, index, middle and ring curled (thumb can do
+      // anything); the pinky points up or down
+      const others = !isUp(hand, 6, 8) && !isUp(hand, 10, 12) && !isUp(hand, 14, 16);
+      const pinkyOut = isUp(hand, 18, 20);
+      const px = hand[20].x - hand[17].x;
+      const py = hand[20].y - hand[17].y;
+      const pl = Math.hypot(px, py) || 1;
+      const pose = others && pinkyOut ? (py / pl < -0.6 ? 1 : py / pl > 0.6 ? -1 : 0) : 0;
       thumbVotes = pose === 0 ? 0 : Math.sign(thumbVotes) === pose ? thumbVotes + pose : pose;
       const held = Math.abs(thumbVotes) >= 3 && state.age > 400 ? Math.sign(thumbVotes) : 0;
       if (held && held !== thumbDir) {
