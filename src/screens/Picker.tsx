@@ -1,30 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { SONGS, concertOf } from "../songs";
 import { createScroller } from "../scroller";
-import { StackGallery, type GalleryHandle } from "../components/StackGallery";
-import { ListGallery, LIST_ITEM_H } from "../components/ListGallery";
+import { ListGallery, LIST_ITEM_H, type GalleryHandle } from "../components/ListGallery";
 import { Overlay, type OverlayHandle } from "../components/Overlay";
 import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
 import { fingerHeartWatcher, heartWatcher, rainPandas } from "../easter";
 import { subscribe, tweaks } from "../tweaks";
 
-export type GalleryKind = "stacks" | "list";
-
 type Props = {
   video: HTMLVideoElement | null;
-  gallery: GalleryKind;
-  onGallery(g: GalleryKind): void;
   onPick(songIndex: number | null): void;
 };
 
 const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-// Screen direction the stacks run along (toward the far, upcoming stack).
-const STACK_AXIS = { x: Math.cos(-0.52), y: Math.sin(-0.52) };
-const PX_PER_SONG = 190;
-const SIDEBAR_ITEM_H = 56;
 
-export function Picker({ video, gallery, onGallery, onPick }: Props) {
+export function Picker({ video, onPick }: Props) {
   const scroller = useRef(createScroller(SONGS.length, reduced)).current;
   const galleryRef = useRef<GalleryHandle>(null);
   const overlay = useRef<OverlayHandle>(null);
@@ -43,7 +34,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     const wash = document.createElement("div");
     wash.className = "pick-wash";
     document.body.appendChild(wash);
-    // Grow from the sheet's own slanted outline to the full screen.
+    // Grow from the picked song's cover to the full screen.
     const cx = innerWidth / 2;
     const cy = innerHeight / 2;
     const pts = shape ?? [
@@ -72,22 +63,11 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     });
   };
 
-  // Keep the active title in view where the list scrolls sideways (phones).
-  useEffect(() => {
-    const el = document.querySelector<HTMLElement>(".sidebar [aria-current]");
-    const row = el?.closest("ol");
-    if (el && row && row.scrollWidth > row.clientWidth) {
-      row.scrollTo({ left: el.offsetLeft - (row.clientWidth - el.offsetWidth) / 2, behavior: reduced() ? "auto" : "smooth" });
-    } else if (el && row && row.scrollHeight > row.clientHeight) {
-      row.scrollTo({ top: el.offsetTop - (row.clientHeight - el.offsetHeight) / 2, behavior: reduced() ? "auto" : "smooth" });
-    }
-  }, [active]);
-
   // Keyboard + wheel
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLElement && e.target.closest(".tweaks")) return;
-      if (e.target instanceof HTMLElement && e.target.closest(".sidebar, .gallery-switch, .scratch")) {
+      if (e.target instanceof HTMLElement && e.target.closest(".scratch, .song-nav, .list-item__button")) {
         if (e.key === "Enter" || e.key === " ") return;
       }
       if (e.key === "ArrowRight" || e.key === "ArrowDown") (scroller.step(1), e.preventDefault());
@@ -107,35 +87,28 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     };
   }, []);
 
-  // Frame loop: hand pointer → scroller → gallery transforms.
+  // Frame loop: hand pointer → scroller → list transforms.
   useEffect(() => {
     const pointer = createHandPointer();
     let latest: Frame | null = null;
     let consumed: Frame | null = null;
     const stop = video ? track(video, (f) => (latest = f)) : () => {};
 
-    let grab: { x: number; y: number; axis: "stack" | "column" | "sidebar" } | null = null;
+    let grab: { y: number } | null = null;
     let hovered: Element | null = null;
     let last = performance.now();
     let raf = 0;
     let shownIndex = -1;
     let seen = false;
 
-    const axisFor = (el: Element | null): "stack" | "column" | "sidebar" =>
-      el?.closest(".sidebar") ? "sidebar" : document.querySelector(".list-stage") ? "column" : "stack";
-    const offsetFor = (dx: number, dy: number, axis: string) =>
-      axis === "stack"
-        ? -(dx * STACK_AXIS.x + dy * STACK_AXIS.y) / PX_PER_SONG
-        : -dy / (axis === "sidebar" ? SIDEBAR_ITEM_H : LIST_ITEM_H);
-
     // Mouse / touch drag shares the hand's grab model.
     const down = (e: PointerEvent) => {
-      if (e.button !== 0 || (e.target as Element).closest("button, a, input, .sheet--title, .tweaks")) return;
-      grab = { x: e.clientX, y: e.clientY, axis: axisFor(e.target as Element) };
+      if (e.button !== 0 || (e.target as Element).closest("button, a, input, .tweaks")) return;
+      grab = { y: e.clientY };
       scroller.grab();
     };
     const move = (e: PointerEvent) => {
-      if (grab && e.pointerType !== "hand") scroller.drag(offsetFor(e.clientX - grab.x, e.clientY - grab.y, grab.axis));
+      if (grab) scroller.drag(-(e.clientY - grab.y) / LIST_ITEM_H);
     };
     const up = () => {
       if (grab) (scroller.release(), (grab = null));
@@ -175,7 +148,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
           target?.setAttribute("data-hover", "");
           hovered = target;
         }
-        // A two-finger swipe (read by the hand tracker) moves one song.
+        // Pinky up / down (read by the hand tracker) moves one song.
         if (ptr.swipe) {
           scroller.step(ptr.swipe);
           ptr.swipe = 0;
@@ -213,7 +186,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
       removeEventListener("pointerup", up);
       removeEventListener("pointercancel", up);
     };
-  }, [video, gallery]);
+  }, [video]);
 
   // the concert label follows the song you're on
   const season = concertOf(SONGS[active]);
@@ -225,7 +198,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
       : ["Raise a hand and point to browse", "Raise a hand to browse"];
 
   return (
-    <main className={`picker picker--${gallery}`} data-leaving={leaving || undefined}>
+    <main className="picker picker--list" data-leaving={leaving || undefined}>
       <header className="picker__head">
         <h1>Pick a Sensasians song!</h1>
         <button type="button" className="scratch" data-hand-target onClick={() => pick(null)}>
@@ -241,30 +214,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
         <p className="concert__name">{season.name}</p>
       </section>
 
-      {gallery === "stacks" ? (
-        <>
-          <nav className="sidebar" aria-label="Songs">
-            <ol>
-              {SONGS.map((s, i) => (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    data-hand-target
-                    data-song={i}
-                    aria-current={i === active ? "true" : undefined}
-                    onClick={() => (i === active ? pick(i) : scroller.go(i))}
-                  >
-                    {s.title}
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </nav>
-          <StackGallery ref={galleryRef} songs={SONGS} onPick={pick} onGo={(i) => scroller.go(i)} />
-        </>
-      ) : (
-        <ListGallery ref={galleryRef} songs={SONGS} onPick={pick} onGo={(i) => scroller.go(i)} />
-      )}
+      <ListGallery ref={galleryRef} songs={SONGS} onPick={pick} onGo={(i) => scroller.go(i)} />
 
       {showHint && (
         <p className="hint" aria-live="polite">
@@ -273,7 +223,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
         </p>
       )}
 
-      <div className={`song-nav song-nav--${gallery}`} role="group" aria-label="Move through the songs">
+      <div className="song-nav song-nav--list" role="group" aria-label="Move through the songs">
         <button type="button" data-hand-target aria-label="Previous song" disabled={active === 0} onClick={() => scroller.step(-1)}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M6 15l6-6 6 6" />
@@ -284,20 +234,6 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
             <path d="M6 9l6 6 6-6" />
           </svg>
         </button>
-      </div>
-
-      <div className="gallery-switch" role="group" aria-label="Gallery style">
-        {(["stacks", "list"] as const).map((g) => (
-          <button
-            key={g}
-            type="button"
-            data-hand-target
-            aria-pressed={gallery === g}
-            onClick={() => onGallery(g)}
-          >
-            {g === "stacks" ? "Stacks" : "List"}
-          </button>
-        ))}
       </div>
 
       <p className="sr-only" aria-live="polite">

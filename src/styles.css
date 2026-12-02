@@ -4,16 +4,6 @@
   --sheet: #e4d3fb;
   --sheet-hi: #efe3ff;
   --sheet-edge: rgba(78, 52, 132, 0.42);
-  --staff-ink: rgba(78, 52, 132, 0.2);
-  /* five-line staff, one 8px-tall system per tile */
-  --staff: linear-gradient(
-    to bottom,
-    var(--staff-ink) 0 1px, transparent 1px 7px,
-    var(--staff-ink) 7px 8px, transparent 8px 14px,
-    var(--staff-ink) 14px 15px, transparent 15px 21px,
-    var(--staff-ink) 21px 22px, transparent 22px 28px,
-    var(--staff-ink) 28px 29px, transparent 29px
-  );
   --ink: #141118;
   --ink-soft: #3b3346;
   --white: #ffffff;
@@ -250,7 +240,7 @@ button {
   touch-action: none;
 }
 
-.app:is([data-camera], [data-standin]) .picker :is(.sidebar button, .list-item__text, .hint) {
+.app:is([data-camera], [data-standin]) .picker :is(.list-item__text, .hint) {
   text-shadow: var(--lift);
 }
 
@@ -331,188 +321,6 @@ button {
   max-width: 16em;
   font-size: 14px;
   color: rgba(255, 255, 255, 0.86);
-}
-
-/* ---------- sidebar (stacks) ------------------------------------------- */
-
-.sidebar {
-  position: absolute;
-  left: var(--edge);
-  top: calc(34% - 18px);
-  z-index: 3;
-  width: min(250px, 24vw);
-}
-
-.sidebar ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: grid;
-  gap: 4px;
-  /* many songs: the list scrolls, keeping the current one in view */
-  max-height: calc(100vh - 34vh - 110px);
-  padding-block: 18px;
-  overflow-y: auto;
-  scrollbar-width: none;
-  mask-image: linear-gradient(to bottom, transparent 0, #000 24px, #000 calc(100% - 24px), transparent 100%);
-}
-
-.sidebar ol::-webkit-scrollbar {
-  display: none;
-}
-
-.sidebar button {
-  display: block;
-  width: 100%;
-  min-height: 52px;
-  padding: 8px 12px;
-  margin-left: -12px;
-  border-radius: 10px;
-  text-align: left;
-  font-size: 16px;
-  font-weight: 550;
-  line-height: 1.2;
-  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
-}
-
-.sidebar button[data-hover] {
-  background: rgba(228, 211, 251, 0.28);
-}
-
-.sidebar button[aria-current] {
-  background: var(--sheet);
-  color: var(--ink);
-  text-shadow: none !important;
-}
-
-/* ---------- stacks ------------------------------------------------------- */
-
-.stack-stage {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  z-index: 1;
-}
-
-.stack-scene {
-  position: absolute;
-  left: 60%;
-  top: 71%;
-  transform-style: preserve-3d;
-  transform: rotateX(var(--tilt-x, -30deg)) rotateY(var(--tilt-y, -50deg)) scale3d(0.84, 0.84, 0.84);
-}
-
-.sheet {
-  position: absolute;
-  width: 250px;
-  height: 300px;
-  margin: -150px 0 0 -125px;
-  background-color: var(--sheet-face, var(--sheet));
-  background-image: var(--staff);
-  background-size: calc(100% - 36px) 58px;
-  background-position: 18px 34px;
-  background-repeat: repeat-y;
-  border: 1px solid var(--sheet-edge);
-  will-change: transform;
-}
-
-.sheet--title {
-  display: flex;
-  flex-direction: column;
-  padding: 20px 18px 14px;
-  color: var(--sheet-ink, var(--ink));
-  background-color: var(--sheet-title-face, var(--sheet-hi));
-  background-image: none;
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-/* Laid out like the first page of the group's own scores. */
-.sheet__title {
-  font-size: 21px;
-  font-weight: 650;
-  line-height: 1.05;
-  letter-spacing: -0.015em;
-  text-align: center;
-  text-wrap: balance;
-}
-
-.sheet__credits {
-  display: grid;
-  gap: 1px;
-  margin-top: 10px;
-  justify-items: end;
-  text-align: right;
-  font-size: 11.5px;
-  line-height: 1.25;
-  color: var(--sheet-ink-soft, var(--ink-soft));
-}
-
-.sheet__tempo {
-  margin-top: 8px;
-  font-size: 13px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
-}
-
-.sheet__tempo .note {
-  width: 7px;
-  height: 15px;
-  margin-right: 2px;
-  vertical-align: -2px;
-  fill: currentColor;
-}
-
-.sheet__staff {
-  flex: 1;
-  margin-top: 6px;
-  background-image: var(--staff);
-  background-size: 100% 50px;
-  background-repeat: repeat-y;
-  --staff-ink: rgba(78, 52, 132, 0.34);
-}
-
-.sheet__foot {
-  margin-top: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--sheet-ink-soft, var(--ink-soft));
-  font-variant-numeric: tabular-nums;
-}
-
-[data-no-staff] .sheet,
-[data-no-staff] .sheet__staff {
-  background-image: none;
-}
-
-[data-title-only] :is(.sheet__credits, .sheet__tempo, .sheet__foot) {
-  display: none;
-}
-
-[data-title-only] .sheet--title {
-  justify-content: center;
-}
-
-[data-title-only] .sheet__staff {
-  flex: 0;
-}
-
-.corner {
-  position: absolute;
-  width: 0;
-  height: 0;
-}
-.corner--tl { left: -1px; top: -1px; }
-.corner--tr { right: -1px; top: -1px; }
-.corner--br { right: -1px; bottom: -1px; }
-.corner--bl { left: -1px; bottom: -1px; }
-
-.sheet--title[data-active] {
-  box-shadow: 0 24px 40px -18px rgba(20, 17, 24, 0.45);
-}
-
-.sheet--title[data-hover] {
-  background: var(--white);
 }
 
 /* ---------- list (spotify) --------------------------------------------- */
@@ -715,13 +523,6 @@ button {
   transform: translateY(-50%);
 }
 
-/* under the sidebar in the stacks view, after the Instagram button */
-.song-nav--stacks {
-  left: calc(var(--edge) + 60px);
-  bottom: clamp(18px, 3.4vh, 32px);
-  grid-auto-flow: column;
-}
-
 .song-nav button {
   display: grid;
   place-items: center;
@@ -777,37 +578,6 @@ button {
   font-size: 14px;
   font-weight: 450;
   white-space: nowrap;
-}
-
-.gallery-switch {
-  position: absolute;
-  right: var(--edge);
-  bottom: clamp(18px, 3.4vh, 32px);
-  z-index: 3;
-  display: flex;
-  padding: 4px;
-  border-radius: 999px;
-  background: var(--veil-strong);
-}
-
-.gallery-switch button {
-  min-height: 36px;
-  min-width: 64px;
-  padding: 0 14px;
-  border-radius: 999px;
-  color: var(--white);
-  font-size: 13px;
-  font-weight: 550;
-  transition: background-color 200ms var(--ease-out), color 200ms var(--ease-out);
-}
-
-.gallery-switch button[aria-pressed="true"] {
-  background: var(--sheet);
-  color: var(--ink);
-}
-
-.gallery-switch button[data-hover]:not([aria-pressed="true"]) {
-  background: rgba(255, 255, 255, 0.16);
 }
 
 /* ---------- face + hand overlay ---------------------------------------- */
@@ -1640,51 +1410,10 @@ button {
     font-weight: 550;
     color: var(--fg-soft);
   }
-  /* Titles become one sideways row across the hair line, clear of the face. */
-  .sidebar {
-    top: 138px;
-    left: 0;
-    width: 100%;
-  }
-  .sidebar ol {
-    max-height: none;
-    padding-block: 0;
-    mask-image: none;
-    display: flex;
-    gap: 6px;
-    overflow-x: auto;
-    padding: 0 var(--edge);
-    scrollbar-width: none;
-  }
-  .sidebar ol::-webkit-scrollbar {
-    display: none;
-  }
-  .sidebar button {
-    width: auto;
-    min-height: 40px;
-    margin: 0;
-    padding: 0 14px;
-    white-space: nowrap;
-    font-size: 15px;
-    border-radius: 999px;
-    background: var(--veil);
-  }
-  .app:not([data-camera], [data-standin]) .sidebar button:not([aria-current]) {
-    background: rgba(228, 211, 251, 0.55);
-  }
-  .sheet__credits,
-  .sheet__tempo,
-  .sheet__foot {
-    display: none;
-  }
-  .stack-scene {
-    left: 58%;
-    top: 80%;
-    transform: rotateX(var(--tilt-x, -30deg)) rotateY(var(--tilt-y, -50deg)) scale3d(0.56, 0.56, 0.56);
-  }
   .list-stage {
     top: 150px;
-    width: calc(100% - 2 * var(--edge) + 8px);
+    /* leave room on the right for the arrow buttons */
+    width: calc(100% - 2 * var(--edge) - 56px);
   }
   .list-track {
     top: calc(50vh - 150px);
@@ -1702,9 +1431,6 @@ button {
   .song-nav--list {
     left: auto;
     right: var(--edge);
-  }
-  .song-nav--stacks {
-    bottom: 76px;
   }
   .hint__short {
     display: inline;
@@ -1744,7 +1470,6 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .btn,
   .scratch,
-  .sidebar button,
   .hand-cursor span {
     transition: none;
   }

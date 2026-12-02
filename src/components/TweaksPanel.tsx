@@ -1,10 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { DEFAULTS, PREVIEW, SHEET_COLOURS, setTweaks, subscribe, tweaks, type Tweaks } from "../tweaks";
-import type { GalleryKind } from "../screens/Picker";
+import { DEFAULTS, PREVIEW, setTweaks, subscribe, tweaks } from "../tweaks";
 
 type Props = {
-  gallery: GalleryKind;
-  onGallery(g: GalleryKind): void;
   screen: "gate" | "tutorial" | "picker" | "next";
   onScreen(s: "gate" | "tutorial" | "picker" | "next"): void;
 };
@@ -29,37 +26,6 @@ function Segmented<T extends string>(props: {
   );
 }
 
-function Slider(props: {
-  id: keyof Tweaks;
-  label: string;
-  min: number;
-  max: number;
-  step: number;
-  unit: string;
-}) {
-  const v = tweaks[props.id] as number;
-  return (
-    <div className="tw-row">
-      <label className="tw-label" htmlFor={`tw-${props.id}`}>
-        {props.label}
-        <output>
-          {v}
-          {props.unit}
-        </output>
-      </label>
-      <input
-        id={`tw-${props.id}`}
-        type="range"
-        min={props.min}
-        max={props.max}
-        step={props.step}
-        value={v}
-        onChange={(e) => setTweaks({ [props.id]: Number(e.target.value) } as Partial<Tweaks>)}
-      />
-    </div>
-  );
-}
-
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="tw-section">
@@ -69,7 +35,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-export function TweaksPanel({ gallery, onGallery, screen, onScreen }: Props) {
+export function TweaksPanel({ screen, onScreen }: Props) {
   const [open, setOpen] = useState(() => innerWidth > 900);
   const [, force] = useState(0);
   useEffect(() => subscribe(() => force((n) => n + 1)), []);
@@ -97,15 +63,6 @@ export function TweaksPanel({ gallery, onGallery, screen, onScreen }: Props) {
                 ["next", "Synth"],
               ]}
               onChange={onScreen}
-            />
-            <Segmented
-              label="Gallery"
-              value={gallery}
-              options={[
-                ["stacks", "Stacks"],
-                ["list", "List"],
-              ]}
-              onChange={onGallery}
             />
             <Segmented
               label="Background"
@@ -137,51 +94,6 @@ export function TweaksPanel({ gallery, onGallery, screen, onScreen }: Props) {
                 ["off", "Off"],
               ]}
               onChange={(fade) => setTweaks({ fade })}
-            />
-          </Section>
-
-          <Section title="Stacks">
-            <Slider id="tiltY" label="Turn" min={-75} max={-25} step={1} unit="°" />
-            <Slider id="tiltX" label="Look down" min={-50} max={-5} step={1} unit="°" />
-            <Slider id="gap" label="Sheet spacing" min={2} max={14} step={0.5} unit="px" />
-            <Slider id="split" label="Space around the song" min={120} max={380} step={5} unit="px" />
-            <Slider id="lift" label="Float height" min={0} max={110} step={2} unit="px" />
-          </Section>
-
-          <Section title="Sheets">
-            <div className="tw-row">
-              <span className="tw-label">Colour</span>
-              <div className="tw-swatches" role="group" aria-label="Sheet colour">
-                {SHEET_COLOURS.map((c) => (
-                  <button
-                    key={c.value}
-                    type="button"
-                    aria-pressed={tweaks.sheet === c.value}
-                    aria-label={c.name}
-                    title={c.name}
-                    style={{ background: c.value }}
-                    onClick={() => setTweaks({ sheet: c.value })}
-                  />
-                ))}
-              </div>
-            </div>
-            <Segmented
-              label="Title sheet"
-              value={tweaks.details}
-              options={[
-                ["full", "Credits + tempo"],
-                ["title", "Title only"],
-              ]}
-              onChange={(details) => setTweaks({ details })}
-            />
-            <Segmented
-              label="Staff lines"
-              value={tweaks.staff ? "on" : "off"}
-              options={[
-                ["on", "On"],
-                ["off", "Off"],
-              ]}
-              onChange={(v) => setTweaks({ staff: v === "on" })}
             />
           </Section>
 

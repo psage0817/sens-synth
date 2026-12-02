@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Picker, type GalleryKind } from "./screens/Picker";
+import { Picker } from "./screens/Picker";
 import { TweaksPanel } from "./components/TweaksPanel";
 import { Synth } from "./screens/Synth";
 import { Tutorial } from "./screens/Tutorial";
@@ -14,21 +14,10 @@ type Phase =
   | { at: "picker" }
   | { at: "next"; song: number | null };
 
-const initialGallery = (): GalleryKind => {
-  const q = new URLSearchParams(location.search).get("gallery");
-  if (q === "list" || q === "stacks") return q;
-  try {
-    return localStorage.getItem("gallery-v2") === "stacks" ? "stacks" : "list";
-  } catch {
-    return "list";
-  }
-};
-
 export function App() {
   const video = useRef<HTMLVideoElement>(null);
   const [phase, setPhase] = useState<Phase>(PREVIEW ? { at: "picker" } : { at: "gate" });
   const [camera, setCamera] = useState(false);
-  const [gallery, setGallery] = useState<GalleryKind>(initialGallery);
   const [backdrop, setBackdrop] = useState(tweaks.backdrop);
   const tweaksOn = showTweaks();
 
@@ -36,14 +25,6 @@ export function App() {
     applyCss();
     return subscribe(() => setBackdrop(tweaks.backdrop));
   }, []);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem("gallery-v2", gallery);
-    } catch {
-      /* private mode: the choice just won't persist */
-    }
-  }, [gallery]);
 
   const start = async () => {
     unlockAudio();
@@ -112,8 +93,6 @@ export function App() {
       {phase.at === "picker" && (
         <Picker
           video={camera ? video.current : null}
-          gallery={gallery}
-          onGallery={setGallery}
           onPick={(song) => setPhase({ at: "next", song })}
         />
       )}
@@ -140,8 +119,6 @@ export function App() {
 
       {tweaksOn && (
         <TweaksPanel
-          gallery={gallery}
-          onGallery={setGallery}
           screen={screen}
           onScreen={(s) =>
             setPhase(
