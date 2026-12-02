@@ -310,12 +310,13 @@ export function Synth({ video, songIndex, onBack }: Props) {
 
   return (
     <main className="synth" onPointerDown={() => unlockAudio()}>
-      <div className="synth__top-left">
-        <button type="button" className="pill-btn" data-hand-target aria-expanded={how} onClick={() => setHow((v) => !v)}>
-          How it works
-        </button>
-        {/* settings: real on/off switches, so you can see what's on */}
-        <div className="settings" role="group" aria-label="Settings">
+      {/* settings: real on/off switches, so you can see what's on. Sound sits
+          beside How it works; the two hand settings go on the line below. */}
+      <div className="synth__top-left" role="group" aria-label="Settings">
+        <div className="synth__row">
+          <button type="button" className="pill-btn" data-hand-target aria-expanded={how} onClick={() => setHow((v) => !v)}>
+            How it works
+          </button>
           <Switch
             on={!muted}
             label="Sound"
@@ -325,6 +326,8 @@ export function Synth({ video, songIndex, onBack }: Props) {
               setMutedState(!muted);
             }}
           />
+        </div>
+        <div className="synth__row settings">
           <Switch
             on={latch}
             label="Hold chord"

@@ -1006,14 +1006,20 @@ button {
   top: clamp(16px, 2.6vh, 28px);
   left: var(--edge);
   z-index: 4;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+
+.synth__row {
   display: flex;
+  align-items: center;
   gap: 8px;
 }
 
-/* the switches sit straight on the picture, no box */
+/* the switches sit straight on the picture, no box; the second line
+   lines up with How it works */
 .settings {
-  display: flex;
-  align-items: center;
   gap: 4px;
   margin-left: 6px;
 }
@@ -1108,7 +1114,7 @@ button {
 
 .synth__keys {
   position: absolute;
-  top: 76px;
+  top: 120px;
   bottom: 96px;
   left: var(--edge);
   z-index: 3;
@@ -1119,7 +1125,7 @@ button {
 
 .synth__tabs {
   position: absolute;
-  top: 76px;
+  top: 120px;
   bottom: 96px;
   right: var(--edge);
   z-index: 3;
@@ -1692,7 +1698,7 @@ button {
 
 .how {
   position: absolute;
-  top: 72px;
+  top: 116px;
   left: var(--edge);
   z-index: 8;
   width: min(380px, calc(100vw - 2 * var(--edge)));
@@ -1810,18 +1816,21 @@ button {
     overflow-x: auto;
   }
   .synth__keys .panel {
-    max-height: 42vh;
-  }
-  .synth__tabs {
-    top: 140px;
-    bottom: auto;
     max-height: 34vh;
   }
-  .panel--tabs {
-    width: min(340px, calc(100vw - 2 * var(--edge)));
+  .synth__tabs {
+    top: 196px;
+    bottom: auto;
+    height: 26vh;
+  }
+  [data-tabs-style="next"] .synth__tabs {
+    height: auto;
+  }
+  :root[data-tabs-width] .panel--tabs {
+    width: min(360px, calc(100vw - 2 * var(--edge)));
   }
   .synth__head {
-    top: 64px;
+    top: 104px;
     width: calc(100% - 2 * var(--edge));
   }
   .synth__now {

@@ -27,9 +27,9 @@ export const DEFAULTS: Tweaks = {
   weight: "500",
   gateKey: "outline",
   scratch: "underline",
-  tabsStyle: "numbered",
+  tabsStyle: "rows",
   tabsCols: "2",
-  tabsWidth: "m",
+  tabsWidth: "l",
   tabsHeight: "tall",
   tabsNow: "number",
 };
@@ -40,7 +40,7 @@ export const SPRING: Record<Tweaks["feel"], { k: number; damping: number }> = {
   floaty: { k: 70, damping: 0.62 },
 };
 
-const KEY = "sens-tweaks-v4";
+const KEY = "sens-tweaks-v5";
 const load = (): Tweaks => {
   try {
     return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || "{}") };
