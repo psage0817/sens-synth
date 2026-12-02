@@ -60,7 +60,7 @@ export function rainPandas(): { stop(): void } {
 
   const W = innerWidth;
   const H = innerHeight;
-  const GRAVITY = 450; // px/s², gentle so the fall reads
+  const GRAVITY = 640; // px/s²: brisk, but you can still follow a panda down
   const MAX = reduced ? 40 : 420;
   type Disc = { el: HTMLImageElement; x: number; y: number; vx: number; vy: number; r: number; a: number; age: number };
   const discs: Disc[] = [];
@@ -78,7 +78,7 @@ export function rainPandas(): { stop(): void } {
     el.style.width = el.style.height = `${r * 2}px`;
     el.style.opacity = "0";
     layer.appendChild(el);
-    discs.push({ el, r, x: r + Math.random() * (W - 2 * r), y: -r - Math.random() * 60, vx: (Math.random() - 0.5) * 220, vy: 40 + Math.random() * 80, a: Math.random() * 360, age: 0 });
+    discs.push({ el, r, x: r + Math.random() * (W - 2 * r), y: -r - Math.random() * 60, vx: (Math.random() - 0.5) * 220, vy: 90 + Math.random() * 110, a: Math.random() * 360, age: 0 });
     area += Math.PI * r * r;
   };
 
@@ -89,7 +89,7 @@ export function rainPandas(): { stop(): void } {
     // pour faster the longer the heart is held; stop once the screen is full
     const full = area > W * H * 0.82 || discs.length >= MAX;
     if (t < stopAt && !full) {
-      const rate = reduced ? 3 : Math.min(16, 5 + t * 1.1); // pandas per second
+      const rate = reduced ? 3 : Math.min(22, 8 + t * 1.6); // pandas per second
       spawnDebt += rate * dt;
       while (spawnDebt >= 1) (spawn(), spawnDebt--);
     }
