@@ -54,8 +54,9 @@ export function App() {
     setPhase({ at: "starting" });
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        // 640×360 is plenty for hand tracking and much lighter to process
-        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 360 } },
+        // 960×540: a sharper picture than 640×360, still far lighter to
+        // process than full HD. Change both numbers here to adjust.
+        video: { facingMode: "user", width: { ideal: 960 }, height: { ideal: 540 } },
         audio: false,
       });
       const v = video.current!;
