@@ -66,8 +66,8 @@ export function Tutorial({ video, onDone }: Props) {
   return (
     <main className="tutorial" aria-labelledby="tutorial-title">
       <div className="tutorial__inner">
-        <h1 id="tutorial-title">Your hands are the mouse</h1>
-        <p className="tutorial__lede">Three moves get you everywhere. Try the pinch on the button below to start.</p>
+        <h1 id="tutorial-title">How to pick a song</h1>
+        <p className="tutorial__lede">Pinch the button below to start.</p>
         <ol className="tutorial__steps">
           {STEPS.map((s) => (
             <li key={s.title}>

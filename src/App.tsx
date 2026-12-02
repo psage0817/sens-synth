@@ -85,9 +85,9 @@ export function App() {
       {(phase.at === "gate" || phase.at === "starting") && (
         <main className="gate">
           <img className="gate__logo" src="brand/panda.jpg" alt="WashU Sensasians logo" width={224} height={224} />
-          <h1 className="gate__title">Play the Sensasians with your hands</h1>
+          <h1 className="gate__title">Play Sensasians songs with your hands!</h1>
           <p className="gate__lede">
-            Fingerspell notes in ASL and the synth plays them. Your video stays on this device.
+            The gestures are based off of ASL and the synth plays them.
           </p>
           <button type="button" className="btn btn--primary" onClick={start} disabled={phase.at === "starting"}>
             {phase.at === "starting" ? "Starting camera…" : "Turn on camera"}
