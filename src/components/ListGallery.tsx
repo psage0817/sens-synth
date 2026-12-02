@@ -73,6 +73,7 @@ export const ListGallery = forwardRef<GalleryHandle, Props>(function ListGallery
             <button
               type="button"
               data-hand-target
+              data-song={i}
               className="list-item__button"
               onClick={() => (active.current === i ? onPick(i) : onGo(i))}
             >

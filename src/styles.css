@@ -672,8 +672,7 @@ button {
   z-index: 2;
 }
 
-.overlay__panda,
-.overlay__hand {
+.overlay__panda {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -690,24 +689,46 @@ button {
   top: 0;
   z-index: 4;
   opacity: 0;
+  pointer-events: none;
   transition: opacity 200ms var(--ease-out);
 }
 
-.hand-cursor span {
+.hand-cursor svg {
   display: block;
-  width: 30px;
-  height: 30px;
-  margin: -15px 0 0 -15px;
-  border-radius: 50%;
-  border: 2.5px solid var(--white);
-  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
-  transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out);
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  overflow: visible;
+  filter: drop-shadow(0 1px 4px rgba(0, 0, 0, 0.4));
 }
 
-.hand-cursor[data-down] span {
-  transform: scale(0.72);
-  background: var(--sheet);
-  border-color: var(--sheet);
+.hand-cursor__base {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.9);
+  stroke-width: 2.5;
+}
+
+/* fills clockwise from the top while you hold still */
+.hand-cursor__ring {
+  fill: none;
+  stroke: var(--sheet);
+  stroke-width: 4;
+  stroke-linecap: round;
+  transform: rotate(-90deg);
+  transform-origin: 22px 22px;
+}
+
+.hand-cursor__dot {
+  fill: var(--white);
+  transform-origin: 22px 22px;
+  transform: scale(0.6);
+  transition: transform 160ms var(--ease-out), fill 160ms var(--ease-out);
+}
+
+/* pointing: the cursor has hold of the list */
+.hand-cursor[data-pointing] .hand-cursor__dot {
+  fill: var(--sheet);
+  transform: scale(1);
 }
 
 /* ---------- transition + next ------------------------------------------ */
@@ -953,7 +974,7 @@ button {
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 50px;
+  min-height: 54px;
   padding: 4px 8px;
   border-radius: 10px;
   text-align: left;
@@ -963,8 +984,8 @@ button {
 
 .key-row .glyph {
   flex: none;
-  width: 34px;
-  height: 41px;
+  width: 44px;
+  height: 44px;
 }
 
 .key-row__letter {
@@ -1007,12 +1028,35 @@ button {
   color: var(--ink-soft);
 }
 
+/* Hand drawings sit on a small solid tile; shapes in front are filled with
+   the tile colour so a thumb can cross the fingers behind it. */
 .glyph {
+  --glyph-bg: #211c27;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--glyph-bg);
   fill: none;
   stroke: currentColor;
-  stroke-width: 1.7;
+  stroke-width: 2.1;
   stroke-linecap: round;
   stroke-linejoin: round;
+  overflow: visible;
+}
+
+.glyph .fill {
+  fill: var(--glyph-bg);
+}
+
+.glyph .thin {
+  stroke-width: 1.5;
+}
+
+.glyph .arrow {
+  stroke-width: 2;
+}
+
+[aria-pressed="true"] > .glyph {
+  --glyph-bg: var(--sheet-hi);
 }
 
 .tilt-row {
@@ -1033,8 +1077,8 @@ button {
 }
 
 .tilt .glyph {
-  width: 34px;
-  height: 41px;
+  width: 40px;
+  height: 40px;
 }
 
 /* tabs */

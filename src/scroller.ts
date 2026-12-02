@@ -26,6 +26,9 @@ export function createScroller(count: number, reducedMotion: () => boolean) {
     get position() {
       return p;
     },
+    get dragging() {
+      return dragging;
+    },
     get index() {
       return clampIdx(p);
     },

@@ -95,6 +95,7 @@ export const StackGallery = forwardRef<GalleryHandle, Props>(function StackGalle
               ref={(el) => (els.current[k] = el)}
               className="sheet sheet--title"
               data-hand-target
+              data-song={sh.song}
               role="button"
               tabIndex={-1}
               aria-label={`Learn ${songs[sh.song].title}`}

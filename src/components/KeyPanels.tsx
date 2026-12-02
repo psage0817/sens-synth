@@ -56,7 +56,6 @@ export function LetterKey(props: {
             <button
               type="button"
               className="key-row"
-              data-hand-target
               aria-pressed={props.active === l}
               onPointerDown={(e) => {
                 e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -90,7 +89,6 @@ export function ModifierKey(props: {
             <button
               type="button"
               className="key-row key-row--mod"
-              data-hand-target
               aria-pressed={props.quality === q.q}
               onClick={() => props.onQuality(q.q)}
             >
@@ -110,7 +108,6 @@ export function ModifierKey(props: {
             key={a}
             type="button"
             className="tilt"
-            data-hand-target
             aria-pressed={props.acc === a}
             onClick={() => props.onAcc(a)}
           >

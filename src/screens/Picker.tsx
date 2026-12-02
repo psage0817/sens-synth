@@ -4,7 +4,7 @@ import { createScroller } from "../scroller";
 import { StackGallery, type GalleryHandle } from "../components/StackGallery";
 import { ListGallery, LIST_ITEM_H } from "../components/ListGallery";
 import { Overlay, type OverlayHandle } from "../components/Overlay";
-import { createHandPointer } from "../vision/hand";
+import { createDwell, createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
 import { subscribe, tweaks } from "../tweaks";
 
@@ -142,15 +142,27 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
     addEventListener("pointerup", up);
     addEventListener("pointercancel", up);
 
+    const dwell = createDwell(0.9);
+    let parked: { x: number; y: number } | null = null;
+    let lastPt = { x: 0, y: 0 };
+    let still = 0;
+    // Where pointing scrolls: the song list column, the sidebar, or (stacks) open space.
+    const scrollAxis = (under: Element | null, x: number): "stack" | "column" | "sidebar" | null => {
+      if (under?.closest(".sidebar")) return "sidebar";
+      const list = document.querySelector(".list-stage");
+      if (list) return x < list.getBoundingClientRect().right + 140 ? "column" : null;
+      if (under?.closest("[data-hand-target]:not(.sheet--title), .tweaks, .concert")) return null;
+      return "stack";
+    };
+
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
       const dt = Math.min((now - last) / 1000, 0.25);
       last = now;
       const frame: Frame | null = latest;
-      const fresh = frame !== consumed;
+      if (frame !== consumed || !frame) pointer.frame(frame?.hand ?? null, frame?.t ?? now);
       consumed = frame;
-      // Only new camera frames advance the pinch state machine.
-      const ptr = fresh || !frame ? pointer(frame?.hand ?? null, frame?.t ?? now) : pointer.idle();
+      const ptr = pointer.tick(dt);
 
       if (ptr.present && !seen) ((seen = true), setHandSeen(true));
       if (ptr.present && !leavingRef.current) {
@@ -161,27 +173,56 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
           target?.setAttribute("data-hover", "");
           hovered = target;
         }
-        if (ptr.pressed) {
-          grab = { x: ptr.x, y: ptr.y, axis: axisFor(under) };
-          scroller.grab();
-        } else if (ptr.down && grab) {
-          scroller.drag(offsetFor(ptr.x - grab.x, ptr.y - grab.y, grab.axis));
-        }
-        if (ptr.released) {
-          scroller.release();
+        // Point to scroll: the list follows the fingertip while you point.
+        const axis = ptr.pointing ? (grab && scroller.dragging ? grab.axis : scrollAxis(under, ptr.x)) : null;
+        const moved = Math.hypot(ptr.x - lastPt.x, ptr.y - lastPt.y);
+        lastPt = { x: ptr.x, y: ptr.y };
+        still = moved < 1.2 ? still + dt : 0;
+        if (!axis) {
+          if (grab) scroller.release();
           grab = null;
-          if (ptr.tap && hovered instanceof HTMLElement) hovered.click();
+          parked = null;
+        } else if (parked) {
+          // Finger rested: the list settled on a song. Moving again re-grabs.
+          if (Math.hypot(ptr.x - parked.x, ptr.y - parked.y) > 14) {
+            parked = null;
+            grab = { x: ptr.x, y: ptr.y, axis };
+            scroller.grab();
+          }
+        } else if (!grab || !scroller.dragging) {
+          grab = { x: ptr.x, y: ptr.y, axis };
+          scroller.grab();
+        } else {
+          scroller.drag(offsetFor(ptr.x - grab.x, ptr.y - grab.y, grab.axis));
+          if (still > 0.28) {
+            scroller.release();
+            parked = { x: ptr.x, y: ptr.y };
+            grab = null;
+          }
         }
-      } else if (hovered) {
-        hovered.removeAttribute("data-hover");
-        hovered = null;
+        // Hold still to press.
+        const d = dwell(target, ptr, dt);
+        ptr.dwell = d.progress;
+        if (d.fire instanceof HTMLElement) {
+          if (grab) (scroller.release(), (grab = null));
+          const song = d.fire.dataset.song;
+          if (song !== undefined) pick(Number(song));
+          else d.fire.click();
+        }
+      } else {
+        if (hovered) {
+          hovered.removeAttribute("data-hover");
+          hovered = null;
+        }
+        if (grab && !ptr.present) (scroller.release(), (grab = null));
+        ptr.dwell = 0;
       }
 
       const p = scroller.tick(dt);
       galleryRef.current?.render(p);
       const idx = scroller.index;
       if (idx !== shownIndex) ((shownIndex = idx), setActive(idx));
-      overlay.current?.draw(frame?.face ?? null, frame?.hand ?? null, ptr, dt);
+      overlay.current?.draw(frame?.face ?? null, ptr, dt);
     };
     raf = requestAnimationFrame(loop);
     return () => {
@@ -197,8 +238,8 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
   const [hintLong, hintShort] = !video
     ? ["Drag, scroll or use the arrow keys to browse · Click a song to pick it", "Drag to browse, tap to pick"]
     : handSeen
-      ? ["Pinch and drag to browse · Quick pinch to pick", "Pinch-drag to browse"]
-      : ["Raise a hand to browse", "Raise a hand to browse"];
+      ? ["Point and move your finger to scroll · Hold still on a song to pick it", "Point to scroll, hold still to pick"]
+      : ["Raise a hand and point to browse", "Raise a hand to browse"];
 
   return (
     <main className={`picker picker--${gallery}`} data-leaving={leaving || undefined}>
@@ -226,6 +267,7 @@ export function Picker({ video, gallery, onGallery, onPick }: Props) {
                   <button
                     type="button"
                     data-hand-target
+                    data-song={i}
                     aria-current={i === active ? "true" : undefined}
                     onClick={() => (i === active ? pick(i) : scroller.go(i))}
                   >

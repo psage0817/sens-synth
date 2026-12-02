@@ -6,7 +6,7 @@ import { Overlay, type OverlayHandle } from "../components/Overlay";
 import { chartName, chordName, sameChord, QUALITIES, type Accidental, type Chord, type Letter, type Quality } from "../music";
 import { isMuted, playChord, setMuted, tick, unlockAudio } from "../audio";
 import { readLetter, readQuality, readTilt, steady } from "../vision/signs";
-import { createHandPointer } from "../vision/hand";
+import { createDwell, createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
 
 type Props = {
@@ -124,6 +124,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
     let latest: Frame | null = null;
     const stop = video ? track(video, (f) => (latest = f)) : () => {};
     const pointer = createHandPointer();
+    const dwell = createDwell(1.1);
     const sL = steady<Letter>(3);
     const sQ = steady<Quality>(3);
     let tilt: Accidental = "natural";
@@ -166,21 +167,23 @@ export function Synth({ video, songIndex, onBack }: Props) {
         place(chipL.current, L?.pts, L ? l ?? "?" : "");
         const qName = q ? QUALITIES.find((x) => x.q === q)!.name : "?";
         place(chipR.current, R?.pts, R ? `${qName}${a === "flat" ? " · ♭" : a === "sharp" ? " · ♯" : ""}` : "");
-
-        // A single pinching hand still works the buttons, like on the picker.
-        const ptr = pointer(f.hands.length === 1 ? f.hands[0].pts : null, f.t);
-        const under = ptr.present ? document.elementFromPoint(ptr.x, ptr.y) : null;
-        const target = under?.closest("[data-hand-target]") ?? null;
-        if (target !== hovered) {
-          hovered?.removeAttribute("data-hover");
-          target?.setAttribute("data-hover", "");
-          hovered = target;
-        }
-        if (ptr.tap && hovered instanceof HTMLElement) hovered.click();
-        overlay.current?.draw(f.face, f.hands.length === 1 ? f.hands[0].pts : null, ptr, dt);
-      } else if (!f) {
-        overlay.current?.draw(null, null, pointer.idle(), dt);
       }
+      // One hand alone works the buttons: point at one and hold still.
+      // With both hands up you're playing, so the cursor steps aside.
+      const one = f && f.hands.length === 1 ? f.hands[0].pts : null;
+      if (fresh || !f) pointer.frame(one, f?.t ?? now);
+      const ptr = pointer.tick(dt);
+      const under = ptr.present ? document.elementFromPoint(ptr.x, ptr.y) : null;
+      const target = under?.closest("[data-hand-target]") ?? null;
+      if (target !== hovered) {
+        hovered?.removeAttribute("data-hover");
+        target?.setAttribute("data-hover", "");
+        hovered = target;
+      }
+      const d = dwell(target, ptr, dt);
+      ptr.dwell = ptr.present ? d.progress : 0;
+      if (d.fire instanceof HTMLElement) d.fire.click();
+      overlay.current?.draw(f?.face ?? null, ptr, dt);
     };
     raf = requestAnimationFrame(loop);
     return () => {
@@ -272,6 +275,9 @@ export function Synth({ video, songIndex, onBack }: Props) {
             </li>
             <li>
               <strong>Tilt your right hand</strong> to the left for flat, to the right for sharp.
+            </li>
+            <li>
+              <strong>To press a button,</strong> point at it with one hand and hold still until the ring fills.
             </li>
             <li>
               <strong>No camera?</strong> Hold a letter in the key with your mouse, or hold A–G on your keyboard. Keys 1–5 pick the
