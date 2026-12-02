@@ -87,7 +87,7 @@ export function App() {
           <img className="gate__logo" src="brand/panda.jpg" alt="WashU Sensasians logo" width={224} height={224} />
           <h1 className="gate__title">Play Sensasians songs with your hands!</h1>
           <p className="gate__lede">
-            The gestures are based off of ASL and the synth plays them.
+            the chords are based off of American Sign Language. the synth will play the chord you sign!
           </p>
           <button type="button" className="btn btn--primary" onClick={start} disabled={phase.at === "starting"}>
             {phase.at === "starting" ? "Starting camera…" : "Turn on camera"}
