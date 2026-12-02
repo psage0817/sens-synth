@@ -80,6 +80,7 @@ export function createHandPointer() {
   let pointingVotes = 0;
   let twoVotes = 0;
   let closeVotes = 0;
+  let lastPinkyAt = -1e9;
   let seenAt = 0;
   const history: { t: number; x: number; y: number }[] = [];
   const state: HandPointer = {
@@ -127,12 +128,16 @@ export function createHandPointer() {
         const blocked = state.swiping || speed > 900;
         // three frames in a row closed (~0.1 s), so a brush or a tracker
         // flicker can't click
-        // Not a pinch, even with the fingertips close: the index curled tight
-        // into the palm (a fist, or the pinky pose). Clicking comes first, so
-        // nothing else (finger hearts included) blocks a pinch.
-        const indexCurled = d(hand[8], hand[0]) < d(hand[6], hand[0]) * 0.7;
-        const pinkyPose = isUp(hand, 18, 20) && !isUp(hand, 6, 8) && !isUp(hand, 10, 12) && !isUp(hand, 14, 16);
-        closeVotes = gap < CLOSE && !blocked && !indexCurled && !pinkyPose ? closeVotes + 1 : 0;
+        // Not a pinch, even with the fingertips close:
+        //  - the index curled tight into the palm (a fist), or
+        //  - the pinky pose, or the moments going into and out of it: as the
+        //    fingers curl around a raised pinky the thumb often slides over
+        //    the index tip, which looks just like a pinch.
+        const indexCurled = d(hand[8], hand[0]) < d(hand[6], hand[0]) * 0.72;
+        const pinkyish = d(hand[20], hand[0]) > d(hand[18], hand[0]) && !isUp(hand, 10, 12) && !isUp(hand, 14, 16);
+        if (pinkyish || state.swiping) lastPinkyAt = t;
+        const nearPinky = t - lastPinkyAt < 600;
+        closeVotes = gap < CLOSE && !blocked && !indexCurled && !nearPinky ? closeVotes + 1 : 0;
         if (closeVotes >= 3) {
           state.pressing = true;
           state.pressed = true;
