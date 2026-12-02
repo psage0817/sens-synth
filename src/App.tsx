@@ -74,7 +74,7 @@ export function App() {
           </p>
           <div className="gate__main">
             <h1 className="gate__title">Play Sensasians songs with your hands!</h1>
-            <p className="gate__lede">The gestures are based off of ASL and the synth plays them.</p>
+            <p className="gate__lede">the chords are based off of American Sign Language. the synth will play the chord you sign!</p>
             <div className="gate__actions">
               <button type="button" className="btn btn--primary" onClick={start} disabled={phase.at === "starting"}>
                 {phase.at === "starting" ? "Starting camera…" : "Turn on camera"}
