@@ -1732,7 +1732,9 @@ button {
   left: 50%;
   bottom: clamp(18px, 3.4vh, 32px);
   z-index: 3;
-  transform: translateX(-50%);
+  /* centred with `translate`, not `transform`, so the press effect's
+     scale() doesn't wipe out the centring and jolt it sideways */
+  translate: -50% 0;
 }
 
 .how {

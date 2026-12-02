@@ -56,28 +56,47 @@ export function readHand(h: Pt[]): HandRead {
   };
 }
 
-/** Left hand: an ASL letter A–G, or null. */
+/**
+ * Left hand: an ASL letter A–G, or null.
+ *
+ * Tuned on ~11,000 real MediaPipe hands from the Kaggle ASL Alphabet photos
+ * (letters A–G). The camera only sees the hand flat, so the rules lean on
+ * what survives that: which fingers reach out, where the thumb tip is, and
+ * what it touches.
+ */
 export function readLetter(h: Pt[]): Letter | null {
   const r = readHand(h);
   const [i, m, rg, p] = r.fingers;
   const up = r.fingers.filter((f) => f === "up").length;
-  const thumbToIndexTip = d(h[4], h[8]) / r.palm;
+  const folded = r.fingers.filter((f) => f === "folded").length;
+  const gapIndex = d(h[4], h[8]) / r.palm; // thumb tip to index tip
+  const gapMiddle = d(h[4], h[12]) / r.palm; // thumb tip to middle tip
 
-  // B: four fingers straight up, thumb folded across the palm
+  // F: thumb and index tips pinch, the other three stand up. (The pinching
+  // index often still reads as up, so only the pinch is checked.)
+  if (m === "up" && rg === "up" && p === "up" && gapIndex < 0.32) return "F";
+  // B: four fingers up, thumb folded across the palm
   if (up === 4 && !r.thumbOut) return "B";
-  // F: index and thumb pinch a circle, the other three stand up
-  if (i !== "up" && m === "up" && rg === "up" && p === "up" && thumbToIndexTip < 0.4) return "F";
-  // D and G: the index alone is extended
+  // D: the index points up and the thumb tip touches the middle finger
+  // (whatever the other fingers are doing; they don't always curl tight).
+  if (i === "up" && rg !== "up" && gapMiddle < 0.45) return "D";
+  // C: the fingers reach out together and the thumb sits opposite with a
+  // gap. Seen side-on (the usual way to sign it) a C looks like straight
+  // fingers plus an open thumb; seen face-on its fingers look bent. The
+  // fingers stay together, which is what tells it from a relaxed open hand.
+  const together = (d(h[8], h[12]) + d(h[12], h[16]) + d(h[16], h[20])) / 3 / r.palm < 0.4;
+  if (r.thumbOut && folded === 0 && together && gapIndex > 0.4 && gapIndex < 1.25) return "C";
+  const bent = r.fingers.filter((f) => f === "bent").length;
+  if (bent >= 3 && up === 0 && gapIndex > 0.5 && gapIndex < 1.3) return "C";
+  // G (or a D with the thumb loose): the index alone is out. G points it
+  // sideways, often on a diagonal.
   if (i === "up" && m !== "up" && rg !== "up" && p !== "up") {
     const dir = norm(sub(h[8], h[5]));
-    return Math.abs(dir.x) > Math.abs(dir.y) * 1.15 ? "G" : "D";
+    return Math.abs(dir.x) > Math.abs(dir.y) * 0.75 ? "G" : "D";
   }
-  // C: every finger half-curled, thumb opposite with a gap
-  const bent = r.fingers.filter((f) => f === "bent").length;
-  if (bent >= 3 && up === 0 && thumbToIndexTip > 0.35 && thumbToIndexTip < 1.3) return "C";
   // A and E: a closed hand. A keeps the thumb up beside the index;
   // E tucks it under the curled fingertips.
-  if (up === 0 && r.fingers.every((f) => f !== "up")) {
+  if (up === 0) {
     const height = (pt: Pt) => dot(sub(pt, h[0]), r.up) / r.palm;
     const tips = (height(h[8]) + height(h[12]) + height(h[16])) / 3;
     return height(h[4]) >= tips - 0.04 ? "A" : "E";
