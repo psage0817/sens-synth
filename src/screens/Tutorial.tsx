@@ -53,7 +53,8 @@ export function Tutorial({ video, onDone }: Props) {
         const hit = document.elementFromPoint(ptr.pressAt.x, ptr.pressAt.y)?.closest("[data-hand-target]");
         if (hit instanceof HTMLElement) hit.click();
       }
-      overlay.current?.draw(f?.face ?? null, ptr, dt);
+      // no panda face yet: the ears and nose pop in on the song list
+      overlay.current?.draw(null, ptr, dt);
     };
     raf = requestAnimationFrame(loop);
     return () => {

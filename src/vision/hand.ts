@@ -64,9 +64,9 @@ const isUp = (h: Pt[], pip: number, tip: number) => d(h[tip], h[0]) > d(h[pip], 
 // touching them together clicks. Fingertips touching is easy for a webcam to
 // see (unlike moving toward the screen), and the point between them barely
 // moves as they close, so the click lands where you aimed.
-const CLOSE = 0.3; // thumb–index gap / palm length that counts as touching
-const OPEN = 0.48; // gap they must open past before the next click
-const START = 0.65; // the ring starts filling below this gap
+const CLOSE = 0.2; // thumb–index gap / palm length that counts as touching
+const OPEN = 0.42; // gap they must open past before the next click
+const START = 0.55; // the ring starts filling below this gap
 
 export function createHandPointer() {
   const fx = new OneEuro();
@@ -108,9 +108,10 @@ export function createHandPointer() {
       state.dwell = state.pressing ? 1 : Math.max(0, Math.min(1, (START - gap) / (START - CLOSE)));
 
       if (!state.pressing) {
-        // two frames in a row closed, so a flicker of the tracker can't click
+        // three frames in a row closed (~0.1 s), so a brush or a tracker
+        // flicker can't click
         closeVotes = gap < CLOSE ? closeVotes + 1 : 0;
-        if (closeVotes >= 2) {
+        if (closeVotes >= 3) {
           state.pressing = true;
           state.pressed = true;
           // where the cursor was just before the fingers met
