@@ -113,16 +113,19 @@ export function readLetter(h: Pt[]): Letter | null {
  * one = minor, two = 7th, three = major 7th, four = sus4. Counting, rather
  * than demanding exact fingers, forgives a slightly bent ring finger or
  * fingers spread apart. One exception: index and pinky up with the middle
- * two down (🤘) is minor 7th, told from the 7th by which fingers, not how many.
+ * finger down (🤘) is minor 7th, told from the 7th by which fingers, not how many.
  */
 export function readQuality(h: Pt[]): Quality | undefined {
   const reach = FINGERS.map(([mcp, , , tip]) => reachOf(h, mcp, tip));
+  // 🤘 first, and forgivingly: the ring finger shares a tendon with the pinky
+  // and tends to come halfway up with it, so it's ignored. No other shape has
+  // the index and pinky up with the middle finger down.
+  const [index, middle, , pinky] = reach;
+  if (index > 0.38 && pinky > 0.38 && middle < 0.3) return "m7";
   const raised = reach.filter((r) => r > 0.38).length;
   const unsure = reach.some((r) => r > 0.24 && r <= 0.38);
   // a finger halfway up is ambiguous: keep the last reading until it settles
   if (unsure && raised < 4) return undefined;
-  const [index, , , pinky] = reach.map((r) => r > 0.38);
-  if (raised === 2 && index && pinky) return "m7";
   return (["maj", "m", "7", "maj7", "sus4"] as const)[raised];
 }
 
