@@ -6,7 +6,7 @@ import { Overlay, type OverlayHandle } from "../components/Overlay";
 import { accGlyph, chartNameIn, chordName, guessKey, inKey, keyAcc, sameChord, toSign, KEYS as ALL_KEYS, QUALITIES, type Accidental, type Chord, type Key, type Letter, type Quality } from "../music";
 import { KeyPicker } from "../components/KeyPicker";
 import { isMuted, playChord, setMuted, tick, unlockAudio } from "../audio";
-import { MOVING, TURNING, readLetter, readQuality, readTilt, settle, shapeMotion, turnMotion } from "../vision/signs";
+import { MOVING, TURNING, readLetter, readQuality, readTilt, settle, shapeMotion, thumbTilt, turnMotion } from "../vision/signs";
 import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
 import { heartWatcher, rainPandas } from "../easter";
@@ -179,6 +179,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
     const moveR = shapeMotion();
     const sA = settle<Accidental>();
     const turnR = turnMotion();
+    const thumbLean = thumbTilt();
     let tilt: Accidental = "natural";
     let raf = 0;
     let last = performance.now();
@@ -247,12 +248,18 @@ export function Synth({ video, songIndex, onBack }: Props) {
         const l = keep(heldL, sL(L ? readLetter(L.pts) : null, t, vL));
         const rq = R ? readQuality(R.pts) : null;
         const q = keep(heldQ, rq === undefined ? heldQ.v : sQ(rq, t, vR));
-        // a thumbs-up (m7) tilts by its thumb, the other shapes by the whole hand
-        if (R) tilt = readTilt(R.pts, tilt, (rq === undefined ? heldQ.v : rq) === "m7");
         // flat/sharp waits for the hand to settle too: fingers moving or the
         // whole hand turning (into a thumbs-up, say) both count
         const turning = (turnR(R?.pts ?? null, t) / TURNING) * MOVING;
-        const a = keep(heldA, R ? sA(tilt, t, Math.max(vR, turning)) : null);
+        const moving = Math.max(vR, turning);
+        // a thumbs-up (m7) leans its thumb from wherever it settled; the
+        // other shapes lean the whole hand
+        if (R && (rq === undefined ? heldQ.v : rq) === "m7") tilt = thumbLean(R.pts, tilt, moving <= MOVING);
+        else {
+          thumbLean.reset();
+          if (R) tilt = readTilt(R.pts, tilt);
+        }
+        const a = keep(heldA, R ? sA(tilt, t, moving) : null);
         onHeart(heart(f.hands, t));
         if (l !== shown.l) setHandLetter(l);
         if (q !== shown.q) setHandQuality(q);
@@ -408,7 +415,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
             </li>
             <li>
               <strong>{swapped ? "Left" : "Right"} hand picks the chord type.</strong> A fist is major, one finger minor, two a 7th, three a major 7th, an
-              open hand sus4. A thumbs-up (👍, fist on its side) is a minor 7th; lean the thumb to make it flat or sharp.
+              open hand sus4. A thumbs-up (👍) is a minor 7th; once it’s up, lean the thumb left or right to make it flat or sharp.
             </li>
             <li>
               <strong>Tilt that same hand</strong> to the left for flat, to the right for sharp, while keeping its chord shape. A

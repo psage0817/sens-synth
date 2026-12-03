@@ -119,8 +119,10 @@ export function readQuality(h: Pt[]): Quality | undefined {
   const raised = reach.filter((r) => r > 0.38).length;
   const unsure = reach.some((r) => r > 0.24 && r <= 0.38);
   // a finger halfway up is ambiguous: keep the last reading until it settles
-  if (unsure && raised < 4) return undefined;
+  // a thumbs-up first: its fist is on its side, which can leave a curled
+  // finger looking halfway up, so that doesn't count against it
   if (raised === 0 && thumbsUp(h)) return "m7";
+  if (unsure && raised < 4) return undefined;
   return (["maj", "m", "7", "maj7", "sus4"] as const)[raised];
 }
 
@@ -133,16 +135,12 @@ function thumbsUp(h: Pt[]) {
   const palm = d(h[0], h[9]) || 1;
   let near = Infinity;
   for (let i = 5; i <= 20; i++) near = Math.min(near, d(h[4], h[i]));
-  return near / palm > 0.45;
+  return near / palm > 0.5;
 }
 
-/**
- * Right hand: lean the hand left for flat, right for sharp (as seen on screen).
- * A thumbs-up turns the fist on its side, so for that one the thumb is what
- * leans: straight up is natural.
- */
-export function readTilt(h: Pt[], prev: Accidental, byThumb = false): Accidental {
-  const up = byThumb ? norm(sub(h[4], h[2])) : norm(sub(h[9], h[0]));
+/** Right hand: lean the hand left for flat, right for sharp (as seen on screen). */
+export function readTilt(h: Pt[], prev: Accidental): Accidental {
+  const up = norm(sub(h[9], h[0]));
   const deg = (Math.atan2(up.x, -up.y) * 180) / Math.PI;
   const enter = 24;
   const leave = 14;
@@ -253,3 +251,29 @@ export function turnMotion(windowMs = 100) {
 
 /** Above this the hand is turning on its way somewhere, not leaning for a flat or sharp. */
 export const TURNING = 140;
+
+/**
+ * Flat or sharp for a thumbs-up, by leaning the thumb. People's "straight"
+ * thumbs-up points anywhere from 45° left to 15° right, so there's no fixed
+ * upright: wherever your thumb settles is natural, and leaning it ~30° left
+ * or right from there is flat or sharp. Call reset() when the thumbs-up ends.
+ */
+export function thumbTilt() {
+  let ref: number | null = null;
+  const enter = 30;
+  const leave = 18;
+  const lean = (h: Pt[], prev: Accidental, still: boolean): Accidental => {
+    const a = (Math.atan2(h[4].x - h[2].x, -(h[4].y - h[2].y)) * 180) / Math.PI;
+    if (ref === null) {
+      if (!still) return "natural";
+      ref = a;
+    }
+    const deg = ((a - ref + 540) % 360) - 180;
+    if (prev === "sharp" && deg > leave) return "sharp";
+    if (prev === "flat" && deg < -leave) return "flat";
+    if (deg > enter) return "sharp";
+    if (deg < -enter) return "flat";
+    return "natural";
+  };
+  return Object.assign(lean, { reset: () => void (ref = null) });
+}
