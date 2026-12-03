@@ -1030,6 +1030,110 @@ button {
   margin-left: 6px;
 }
 
+/* key picker: a pill that opens the twelve keys */
+.keypick {
+  position: relative;
+}
+
+.keypick__btn strong {
+  font-weight: 600;
+  min-width: 1.4em;
+}
+
+.keypick__btn svg {
+  width: 12px;
+  height: 12px;
+  margin-right: -3px;
+  transition: transform 160ms var(--ease-out);
+}
+
+.keypick__btn[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.keypick__menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 9;
+  width: 248px;
+  padding: 10px;
+  border-radius: var(--r-panel);
+  background: rgba(20, 17, 24, 0.92);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 18px 40px -18px rgba(20, 17, 24, 0.7);
+  color: var(--white);
+}
+
+/* on a phone the pill sits near the right edge, so the menu opens leftward */
+@media (max-width: 600px) {
+  .keypick__menu {
+    left: auto;
+    right: 0;
+  }
+}
+
+.keypick__grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.keypick__key {
+  position: relative;
+  min-height: 40px;
+  border-radius: var(--r-row);
+  color: var(--white);
+  font-size: var(--t-m);
+  font-weight: 500;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
+}
+
+.keypick__key[data-hover] {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .keypick__key:hover {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+
+.keypick__key[aria-pressed="true"] {
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+/* the song's own key gets a small lilac dot */
+.keypick__key[data-song]::after,
+.keypick__dot {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--lilac);
+}
+
+.keypick__key[data-song]::after {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+}
+
+.keypick__dot {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 2px 2px 0;
+}
+
+.keypick__note {
+  margin: 8px 2px 0;
+  font-size: var(--t-xs);
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.7);
+}
+
 .app:is([data-camera], [data-standin]) .switch {
   text-shadow: var(--lift);
 }

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import chords from "../data/chords.json";
-import { chartName, type Quality } from "../music";
+import { chartNameIn, type Key, type Quality } from "../music";
 import { loadLyrics } from "../lyrics";
 import { Panel } from "./KeyPanels";
 import { subscribe, tweaks } from "../tweaks";
@@ -77,13 +77,15 @@ type Props = {
   bar: number;
   /** which chord in the current bar is sounding (-1: none, the last one carries on) */
   slot: number;
+  /** chords are spelled the way you'd sign them in this key */
+  musicKey: Key;
   playing: boolean;
   matched: Set<number>;
   onPlay(): void;
   onSeek(bar: number): void;
 };
 
-export function TabsPanel({ songId, open, onToggle, bar, slot, playing, matched, onPlay, onSeek }: Props) {
+export function TabsPanel({ songId, open, onToggle, bar, slot, musicKey, playing, matched, onPlay, onSeek }: Props) {
   const chart = chartFor(songId)!;
   const [lyrics, setLyrics] = useState<string[] | null | undefined>(undefined);
   const body = useRef<HTMLOListElement>(null);
@@ -110,7 +112,7 @@ export function TabsPanel({ songId, open, onToggle, bar, slot, playing, matched,
     };
     measure();
     document.fonts?.ready.then(measure);
-  }, [songId, open, rowsStyle]);
+  }, [songId, open, rowsStyle, musicKey]);
 
   // as many bars to a line as fit (up to four), so a narrow panel drops to
   // three or two rather than stacking chords
@@ -254,7 +256,7 @@ export function TabsPanel({ songId, open, onToggle, bar, slot, playing, matched,
               data-now={i === bar || undefined}
               data-matched={matched.has(i) || undefined}
               onClick={() => onSeek(i)}
-              aria-label={`Bar ${i + 1}${m.length ? `, ${m.map((c) => chartName(c.root, c.q)).join(" then ")}` : ""}`}
+              aria-label={`Bar ${i + 1}${m.length ? `, ${m.map((c) => chartNameIn(c.root, c.q, musicKey)).join(" then ")}` : ""}`}
             >
               <span className="bar__n">{i + 1}</span>
               <span className="bar__chords">
@@ -262,7 +264,7 @@ export function TabsPanel({ songId, open, onToggle, bar, slot, playing, matched,
                   m.map((c, k) => (
                     // the chord that's sounding right now, not the whole bar
                     <span key={k} className="bar__chord" data-now={(i === bar && k === slot) || undefined}>
-                      {chartName(c.root, c.q)}
+                      {chartNameIn(c.root, c.q, musicKey)}
                     </span>
                   ))
                 ) : (

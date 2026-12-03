@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from "react";
-import { LETTERS, QUALITIES, type Accidental, type Letter, type Quality } from "../music";
+import { LETTERS, QUALITIES, accGlyph, keyAcc, type Accidental, type Key, type Letter, type Quality } from "../music";
 import { LetterGlyph, QualityGlyph, TiltGlyph } from "./HandGlyph";
 
 export function Panel(props: {
@@ -56,6 +56,8 @@ export function LetterKey(props: {
   mirror: boolean;
   next: Letter | null;
   active: Letter | null;
+  /** letters show the key's sharps and flats */
+  musicKey: Key;
   open: boolean;
   onToggle(): void;
   onPress(l: Letter): void;
@@ -76,7 +78,10 @@ export function LetterKey(props: {
               }}
             >
               <LetterGlyph letter={l} mirror={props.mirror} />
-              <span className="key-row__letter">{l}</span>
+              <span className="key-row__letter">
+                {l}
+                {accGlyph(keyAcc(props.musicKey, l))}
+              </span>
             </button>
           </li>
         ))}
@@ -90,6 +95,8 @@ export function ModifierKey(props: {
   mirror: boolean;
   nextQ: Quality | null;
   nextAcc: Accidental | null;
+  /** a key is set: tilting moves a half step from the key's note */
+  inKey: boolean;
   quality: Quality;
   acc: Accidental;
   open: boolean;
@@ -119,7 +126,7 @@ export function ModifierKey(props: {
           </li>
         ))}
       </ul>
-      <h3 className="panel__sub">Flat or sharp: tilt that same hand</h3>
+      <h3 className="panel__sub">{props.inKey ? "Off the key: tilt that same hand" : "Flat or sharp: tilt that same hand"}</h3>
       <div className="tilt-row" role="group" aria-label="Flat or sharp">
         {(["flat", "natural", "sharp"] as const).map((a) => (
           <button
@@ -131,7 +138,19 @@ export function ModifierKey(props: {
             onClick={() => props.onAcc(a)}
           >
             <TiltGlyph acc={a} q={props.quality} mirror={props.mirror} />
-            <span>{a === "flat" ? "Flat ♭" : a === "sharp" ? "Sharp ♯" : "Natural"}</span>
+            <span>
+              {props.inKey
+                ? a === "flat"
+                  ? "Lower ♭"
+                  : a === "sharp"
+                    ? "Raise ♯"
+                    : "In key"
+                : a === "flat"
+                  ? "Flat ♭"
+                  : a === "sharp"
+                    ? "Sharp ♯"
+                    : "Natural"}
+            </span>
           </button>
         ))}
       </div>

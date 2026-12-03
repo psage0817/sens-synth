@@ -3,7 +3,8 @@ import { CONCERT, SONGS, concertOf } from "../songs";
 import { LetterKey, ModifierKey } from "../components/KeyPanels";
 import { TabsPanel, chartFor, chordAt, nextChord, slotAt } from "../components/TabsPanel";
 import { Overlay, type OverlayHandle } from "../components/Overlay";
-import { chartName, chordName, parseRoot, sameChord, QUALITIES, type Accidental, type Chord, type Letter, type Quality } from "../music";
+import { accGlyph, chartNameIn, chordName, guessKey, inKey, keyAcc, sameChord, toSign, KEYS as ALL_KEYS, QUALITIES, type Accidental, type Chord, type Key, type Letter, type Quality } from "../music";
+import { KeyPicker } from "../components/KeyPicker";
 import { isMuted, playChord, setMuted, tick, unlockAudio } from "../audio";
 import { readLetter, readQuality, readTilt, settle, shapeMotion } from "../vision/signs";
 import { createHandPointer } from "../vision/hand";
@@ -32,6 +33,24 @@ const saveOpen = (k: string, v: boolean) => {
   }
 };
 
+// the key you picked, remembered per song (and for free play)
+const keySlot = (songId: string | undefined) => `sens-key-${songId ?? "free"}`;
+function loadKey(songId: string | undefined): Key | null {
+  try {
+    const v = localStorage.getItem(keySlot(songId)) as Key | null;
+    return v && ALL_KEYS.includes(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+function saveKey(songId: string | undefined, k: Key) {
+  try {
+    localStorage.setItem(keySlot(songId), k);
+  } catch {
+    /* fine */
+  }
+}
+
 const KEYS: Record<string, Letter> = { a: "A", b: "B", c: "C", d: "D", e: "E", f: "F", g: "G" };
 const QKEYS: Record<string, Quality> = { "1": "maj", "2": "m", "3": "7", "4": "maj7", "5": "sus4" };
 
@@ -49,6 +68,15 @@ function Switch(props: { on: boolean; label: string; title?: string; onToggle():
 export function Synth({ video, songIndex, onBack }: Props) {
   const song = songIndex === null ? null : SONGS[songIndex];
   const chart = song ? chartFor(song.id) : null;
+  // a song starts in its own key, worked out from its chords
+  const songKey = chart ? guessKey(chart.measures.flat().map((c) => c.root)) : null;
+  const [key, setKeyState] = useState<Key>(() => loadKey(song?.id) ?? songKey ?? "C");
+  const keyRef = useRef(key);
+  keyRef.current = key;
+  const setKey = (k: Key) => {
+    setKeyState(k);
+    saveKey(song?.id, k);
+  };
 
   // What each input says right now; hands win over mouse/keys while present.
   const [handLetter, setHandLetter] = useState<Letter | null>(null);
@@ -89,7 +117,8 @@ export function Synth({ video, songIndex, onBack }: Props) {
   const letter = handLetter ?? pressLetter;
   const quality = handQuality ?? pickQuality;
   const acc = handAcc ?? pickAcc;
-  const chord: Chord | null = letter ? { letter, acc, q: quality } : null;
+  // the letter takes the key's sharp or flat; a tilt moves it a half step from there
+  const chord: Chord | null = letter ? { ...inKey(letter, acc, key), q: quality } : null;
   const chordRef = useRef(chord);
   chordRef.current = chord;
 
@@ -223,7 +252,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
         if (q !== shown.q) setHandQuality(q);
         if (a !== shown.a) setHandAcc(a);
         shown = { l, q, a };
-        place(chipL.current, L?.pts, L ? `${l ?? "…"}` : "");
+        place(chipL.current, L?.pts, L ? (l ? `${l}${accGlyph(keyAcc(keyRef.current, l))}` : "…") : "");
         const qName = q ? QUALITIES.find((x) => x.q === q)!.name : "…";
         place(chipR.current, R?.pts, R ? `${qName}${a === "flat" ? " · ♭" : a === "sharp" ? " · ♯" : ""}` : "");
       }
@@ -314,7 +343,8 @@ export function Synth({ video, songIndex, onBack }: Props) {
   const want = chart ? chordAt(chart, bar, slot) : null;
   // The next different chord, so hands can get ready before it comes.
   const next = chart && want ? nextChord(chart, bar, slot) : null;
-  const nextRoot = next ? parseRoot(next.root) : null;
+  // what to sign for it in this key: a letter, and a tilt if it's off the key
+  const nextSign = next ? toSign(next.root, key) : null;
   const onTarget = !!(want && chord && sameChord(chord, want.root, want.q));
 
   return (
@@ -335,6 +365,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
               setMutedState(!muted);
             }}
           />
+          <KeyPicker value={key} songKey={songKey} onChange={setKey} />
         </div>
         <div className="synth__row settings">
           <Switch
@@ -379,6 +410,11 @@ export function Synth({ video, songIndex, onBack }: Props) {
               top switches which hand does what.
             </li>
             <li>
+              <strong>Pick a key</strong> and the letters take its sharps and flats, so you don’t have to tilt for them: in A,
+              a C plays C♯, an F plays F♯, a G plays G♯. Tilting then goes a half step down or up from the key’s note. A song
+              starts in its own key.
+            </li>
+            <li>
               <strong>Changing chords?</strong> The sound carries over while your hands move between shapes. Turn on Hold
               chord to keep it ringing until your next chord. In a song, the dashed outlines in the key show the next chord.
             </li>
@@ -409,7 +445,8 @@ export function Synth({ video, songIndex, onBack }: Props) {
         <LetterKey
           hand={swapped ? "Right hand" : "Left hand"}
           mirror={swapped}
-          next={nextRoot?.letter ?? null}
+          next={nextSign?.letter ?? null}
+          musicKey={key}
           active={letter}
           open={open.key}
           onToggle={() => toggle("key")}
@@ -422,7 +459,8 @@ export function Synth({ video, songIndex, onBack }: Props) {
           hand={swapped ? "Left hand" : "Right hand"}
           mirror={!swapped}
           nextQ={next?.q ?? null}
-          nextAcc={nextRoot?.acc ?? null}
+          nextAcc={nextSign?.tilt ?? null}
+          inKey={key !== "C"}
           quality={quality}
           acc={acc}
           open={open.mods}
@@ -440,6 +478,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
             onToggle={() => toggle("tabs")}
             bar={bar}
             slot={slot}
+            musicKey={key}
             playing={playing}
             matched={matched}
             onPlay={() => {
@@ -459,7 +498,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
         )}
         <p className="now__hint">
           {want
-            ? `Bar ${bar + 1}: ${chartName(want.root, want.q)}${onTarget ? " ✓" : ""}${next ? ` · next ${chartName(next.root, next.q)}` : ""}`
+            ? `Bar ${bar + 1}: ${chartNameIn(want.root, want.q, key)}${onTarget ? " ✓" : ""}${next ? ` · next ${chartNameIn(next.root, next.q, key)}` : ""}`
             : chord
               ? "Playing"
               : video
