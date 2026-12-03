@@ -112,26 +112,37 @@ export function readLetter(h: Pt[]): Letter | null {
  * Chord type from how many fingers are raised (thumb ignored): none = major,
  * one = minor, two = 7th, three = major 7th, four = sus4. Counting, rather
  * than demanding exact fingers, forgives a slightly bent ring finger or
- * fingers spread apart. One exception: index and pinky up with the middle
- * finger down (🤘) is minor 7th, told from the 7th by which fingers, not how many.
+ * fingers spread apart. A fist with the thumb sticking out (👍) is minor 7th.
  */
 export function readQuality(h: Pt[]): Quality | undefined {
   const reach = FINGERS.map(([mcp, , , tip]) => reachOf(h, mcp, tip));
-  // 🤘 first, and forgivingly: the ring finger shares a tendon with the pinky
-  // and tends to come halfway up with it, so it's ignored. No other shape has
-  // the index and pinky up with the middle finger down.
-  const [index, middle, , pinky] = reach;
-  if (index > 0.38 && pinky > 0.38 && middle < 0.3) return "m7";
   const raised = reach.filter((r) => r > 0.38).length;
   const unsure = reach.some((r) => r > 0.24 && r <= 0.38);
   // a finger halfway up is ambiguous: keep the last reading until it settles
   if (unsure && raised < 4) return undefined;
+  if (raised === 0 && thumbsUp(h)) return "m7";
   return (["maj", "m", "7", "maj7", "sus4"] as const)[raised];
 }
 
-/** Right hand: lean the hand left for flat, right for sharp (as seen on screen). */
-export function readTilt(h: Pt[], prev: Accidental): Accidental {
-  const up = norm(sub(h[9], h[0]));
+/**
+ * The thumb sticking out clear of the fist: its tip well away from every
+ * finger joint. A thumb resting along the fist (ASL A), wrapped over it (S)
+ * or tucked under the fingers doesn't count.
+ */
+function thumbsUp(h: Pt[]) {
+  const palm = d(h[0], h[9]) || 1;
+  let near = Infinity;
+  for (let i = 5; i <= 20; i++) near = Math.min(near, d(h[4], h[i]));
+  return near / palm > 0.45;
+}
+
+/**
+ * Right hand: lean the hand left for flat, right for sharp (as seen on screen).
+ * A thumbs-up turns the fist on its side, so for that one the thumb is what
+ * leans: straight up is natural.
+ */
+export function readTilt(h: Pt[], prev: Accidental, byThumb = false): Accidental {
+  const up = byThumb ? norm(sub(h[4], h[2])) : norm(sub(h[9], h[0]));
   const deg = (Math.atan2(up.x, -up.y) * 180) / Math.PI;
   const enter = 24;
   const leave = 14;
@@ -216,3 +227,29 @@ export function settle<T>({ ms = 80, firstMs = 60, maxHoldMs = 700, moving = MOV
     return shown;
   };
 }
+
+/**
+ * How fast the whole hand is turning, in degrees per second, over ~100 ms.
+ * Turning your fist on its side for a thumbs-up would otherwise read as a
+ * flat or sharp on the way.
+ */
+export function turnMotion(windowMs = 100) {
+  let hist: { t: number; a: number }[] = [];
+  return (h: Pt[] | null, t: number): number => {
+    if (!h) {
+      hist = [];
+      return 0;
+    }
+    const a = (Math.atan2(h[9].x - h[0].x, -(h[9].y - h[0].y)) * 180) / Math.PI;
+    hist.push({ t, a });
+    while (hist.length > 2 && t - hist[1].t >= windowMs) hist.shift();
+    const old = hist[0];
+    const dt = (t - old.t) / 1000;
+    if (dt <= 0) return 0;
+    const da = Math.abs(((a - old.a + 540) % 360) - 180);
+    return da / dt;
+  };
+}
+
+/** Above this the hand is turning on its way somewhere, not leaning for a flat or sharp. */
+export const TURNING = 140;

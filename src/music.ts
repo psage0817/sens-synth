@@ -13,7 +13,7 @@ export const QUALITIES: { q: Quality; name: string; symbol: string; fingers: str
   { q: "m", name: "Minor", symbol: "m", fingers: "1 finger" },
   { q: "7", name: "Dominant 7th", symbol: "7", fingers: "2 fingers" },
   { q: "maj7", name: "Major 7th", symbol: "maj7", fingers: "3 fingers" },
-  { q: "m7", name: "Minor 7th", symbol: "m7", fingers: "Index and pinky" },
+  { q: "m7", name: "Minor 7th", symbol: "m7", fingers: "Thumbs up" },
   { q: "sus4", name: "Suspended 4th", symbol: "sus4", fingers: "Open hand" },
 ];
 

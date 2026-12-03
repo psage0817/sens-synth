@@ -12,7 +12,7 @@ const QUALITY_HAND: Record<Quality, string> = {
   m: "D", // one finger up
   "7": "V", // two
   maj7: "W", // three
-  m7: "horns", // index and pinky
+  m7: "thumbsup", // fist, thumb up
   sus4: "B", // four
 };
 
