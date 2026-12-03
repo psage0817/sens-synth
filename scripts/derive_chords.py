@@ -2,7 +2,7 @@
 
 Output: src/data/chords.json  (chords only; lyrics are read at runtime from the
 user's own score files and never copied into the repo).
-Playable qualities match the hand key: maj, m, 7, maj7, sus4.
+Playable qualities match the hand key: maj, m, 7, maj7, m7, sus4.
 """
 import json, sys, xml.etree.ElementTree as ET
 from fractions import Fraction as F
@@ -23,7 +23,7 @@ SHARP = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 FLAT = ["C", "Db", "D", "Eb", "E", "F", "Gb", "G", "Ab", "A", "Bb", "B"]
 # no sharps or flats in the key: spell black keys the way they're usually written
 NEUTRAL = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
-QUAL = {"maj": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "maj7": (0, 4, 7, 11), "sus4": (0, 5, 7)}
+QUAL = {"maj": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "maj7": (0, 4, 7, 11), "m7": (0, 3, 7, 10), "sus4": (0, 5, 7)}
 # MuseScore tonal pitch class -> name
 TPC = {i: n for i, n in zip(range(6, 27), ["Fb","Cb","Gb","Db","Ab","Eb","Bb","F","C","G","D","A","E","B","F#","C#","G#","D#","A#","E#","B#"])}
 
@@ -64,11 +64,15 @@ def best_chord(hist, bass):
     best = None
     for r in range(12):
         for q, iv in QUAL.items():
+            # m7 has the same notes as the major 6th chord a third up (Bbm7 = Db6),
+            # and singers add 6ths all the time: only call it m7 with its root in the bass
+            if q == "m7" and bass != r:
+                continue
             tones = {(r + i) % 12 for i in iv}
             inn = sum(hist[p] for p in tones); out = total - inn
             score = inn - 0.6 * out
             if bass is not None and bass == r: score += 0.25 * total
-            if q in ("7", "maj7"):  # the 7th must really be there
+            if q in ("7", "maj7", "m7"):  # the 7th must really be there
                 sev = hist[(r + iv[3]) % 12]
                 if sev < 0.1 * total: score -= 0.5 * total
                 score -= 0.05 * total
@@ -109,7 +113,11 @@ def derive(path):
                     if rt:
                         root = TPC.get(int(rt), "C")
                         nm = (el.findtext("harmonyInfo/name") or el.findtext("name") or "").lower()
-                        q = "maj7" if ("maj7" in nm or "ma7" in nm or "^" in nm) else "m" if nm.startswith("dim") or (nm.startswith("m") and not nm.startswith("maj")) or "min" in nm else "7" if "7" in nm or "9" in nm else "sus4" if "sus" in nm else "maj"
+                        minor = nm.startswith("dim") or (nm.startswith("m") and not nm.startswith("maj")) or "min" in nm or nm.startswith("-")
+                        q = ("maj7" if ("maj7" in nm or "ma7" in nm or "^" in nm) else
+                             "m7" if minor and ("7" in nm or "9" in nm or "11" in nm) and not nm.startswith("dim") else
+                             "m" if minor else
+                             "7" if "7" in nm or "9" in nm else "sus4" if "sus" in nm else "maj")
                         harm.setdefault(mi, []).append({"beat": float(t / F(1, den)), "root": root, "q": q})
                     elif el.tag in ("Chord", "Rest"):
                         d = dur_of(el, F(1)); t += d or 0
@@ -143,7 +151,11 @@ def derive(path):
             # merge identical halves; drop empty
             out = []
             for sgm in segs:
-                if sgm and (not out or (out[-1]["root"], out[-1]["q"]) != (sgm["root"], sgm["q"])):
+                if not sgm:
+                    continue
+                if out and out[-1]["root"] == sgm["root"] and {out[-1]["q"], sgm["q"]} == {"m", "m7"}:
+                    out[-1]["q"] = "m7"  # Dm then Dm7 in one bar: just play Dm7
+                elif not out or (out[-1]["root"], out[-1]["q"]) != (sgm["root"], sgm["q"]):
                     out.append(sgm)
             measures.append(out)
         source = "derived"

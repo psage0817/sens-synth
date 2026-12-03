@@ -234,7 +234,7 @@ export function TabsPanel({ songId, open, onToggle, bar, slot, musicKey, playing
       <p className="tabs__note">
         {chart.source === "written"
           ? "Chords from the arrangement’s chord symbols."
-          : "Chords worked out from the arrangement, simplified to the five hand shapes."}{" "}
+          : "Chords worked out from the arrangement, simplified to the six hand shapes."}{" "}
         {done > 0 && <strong>{done} bars matched.</strong>}
       </p>
       <ol

@@ -52,7 +52,7 @@ function saveKey(songId: string | undefined, k: Key) {
 }
 
 const KEYS: Record<string, Letter> = { a: "A", b: "B", c: "C", d: "D", e: "E", f: "F", g: "G" };
-const QKEYS: Record<string, Quality> = { "1": "maj", "2": "m", "3": "7", "4": "maj7", "5": "sus4" };
+const QKEYS: Record<string, Quality> = { "1": "maj", "2": "m", "3": "7", "4": "maj7", "5": "sus4", "6": "m7" };
 
 function Switch(props: { on: boolean; label: string; title?: string; onToggle(): void }) {
   return (
@@ -138,7 +138,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
     };
   }, []);
 
-  // Keyboard: hold A–G to play, 1–5 chord type, - flat, = sharp, 0 natural, space play-along.
+  // Keyboard: hold A–G to play, 1–6 chord type, - flat, = sharp, 0 natural, space play-along.
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -402,7 +402,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
             </li>
             <li>
               <strong>{swapped ? "Left" : "Right"} hand picks the chord type.</strong> A fist is major, one finger minor, two a 7th, three a major 7th, an
-              open hand sus4.
+              open hand sus4. Index and pinky up (🤘) is a minor 7th.
             </li>
             <li>
               <strong>Tilt that same hand</strong> to the left for flat, to the right for sharp, while keeping its chord shape. A
@@ -422,7 +422,7 @@ export function Synth({ video, songIndex, onBack }: Props) {
               <strong>To press a button,</strong> move one hand over it and pinch your thumb and index finger together.
             </li>
             <li>
-              <strong>No camera?</strong> Hold a letter in the key with your mouse, or hold A–G on your keyboard. Keys 1–5 pick the
+              <strong>No camera?</strong> Hold a letter in the key with your mouse, or hold A–G on your keyboard. Keys 1–6 pick the
               chord type, − and = make it flat or sharp, 0 resets.
             </li>
           </ol>

@@ -1,8 +1,8 @@
 // Chords the hand key can play: a root letter (left hand), an accidental
-// (right-hand tilt) and one of five qualities (right-hand fingers).
+// (right-hand tilt) and one of six qualities (right-hand fingers).
 export type Letter = "A" | "B" | "C" | "D" | "E" | "F" | "G";
 export type Accidental = "flat" | "natural" | "sharp";
-export type Quality = "maj" | "m" | "7" | "maj7" | "sus4";
+export type Quality = "maj" | "m" | "7" | "maj7" | "m7" | "sus4";
 
 export type Chord = { letter: Letter; acc: Accidental; q: Quality };
 
@@ -13,6 +13,7 @@ export const QUALITIES: { q: Quality; name: string; symbol: string; fingers: str
   { q: "m", name: "Minor", symbol: "m", fingers: "1 finger" },
   { q: "7", name: "Dominant 7th", symbol: "7", fingers: "2 fingers" },
   { q: "maj7", name: "Major 7th", symbol: "maj7", fingers: "3 fingers" },
+  { q: "m7", name: "Minor 7th", symbol: "m7", fingers: "Index and pinky" },
   { q: "sus4", name: "Suspended 4th", symbol: "sus4", fingers: "Open hand" },
 ];
 
@@ -21,6 +22,7 @@ const INTERVALS: Record<Quality, number[]> = {
   m: [0, 3, 7],
   "7": [0, 4, 7, 10],
   maj7: [0, 4, 7, 11],
+  m7: [0, 3, 7, 10],
   sus4: [0, 5, 7],
 };
 
