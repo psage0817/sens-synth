@@ -243,15 +243,15 @@ export function Synth({ video, songIndex, onBack }: Props) {
           if (t - slot.t < 380) return slot.v;
           return (slot.v = null);
         };
-        const vL = moveL(L?.pts ?? null, t);
-        const vR = moveR(R?.pts ?? null, t);
-        const l = keep(heldL, sL(L ? readLetter(L.pts) : null, t, vL));
-        const rq = R ? readQuality(R.pts) : null;
-        const q = keep(heldQ, rq === undefined ? heldQ.v : sQ(rq, t, vR));
-        // flat/sharp waits for the hand to settle too: fingers moving or the
-        // whole hand turning (into a thumbs-up, say) both count
+        // A chord changes only once both hands have settled. Each hand used to
+        // switch on its own, so changing both at once (G7 to Cmaj7) played a
+        // half-old, half-new chord (C7) between them. Fingers moving on either
+        // hand, or the chord hand turning (into a thumbs-up, say), all count.
         const turning = (turnR(R?.pts ?? null, t) / TURNING) * MOVING;
-        const moving = Math.max(vR, turning);
+        const moving = Math.max(moveL(L?.pts ?? null, t), moveR(R?.pts ?? null, t), turning);
+        const l = keep(heldL, sL(L ? readLetter(L.pts) : null, t, moving));
+        const rq = R ? readQuality(R.pts) : null;
+        const q = keep(heldQ, rq === undefined ? heldQ.v : sQ(rq, t, moving));
         // a thumbs-up (m7) leans its thumb from wherever it settled; the
         // other shapes lean the whole hand
         if (R && (rq === undefined ? heldQ.v : rq) === "m7") tilt = thumbLean(R.pts, tilt, moving <= MOVING);
