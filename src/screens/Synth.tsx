@@ -5,7 +5,7 @@ import { TabsPanel, chartFor, chordAt, nextChord, slotAt } from "../components/T
 import { Overlay, type OverlayHandle } from "../components/Overlay";
 import { chartName, chordName, parseRoot, sameChord, QUALITIES, type Accidental, type Chord, type Letter, type Quality } from "../music";
 import { isMuted, playChord, setMuted, tick, unlockAudio } from "../audio";
-import { readLetter, readQuality, readTilt, steady } from "../vision/signs";
+import { readLetter, readQuality, readTilt, settle, shapeMotion } from "../vision/signs";
 import { createHandPointer } from "../vision/hand";
 import { track, type Frame } from "../vision/tracker";
 import { heartWatcher, rainPandas } from "../easter";
@@ -143,8 +143,11 @@ export function Synth({ video, songIndex, onBack }: Props) {
     let latest: Frame | null = null;
     const stop = video ? track(video, (f) => (latest = f)) : () => {};
     const pointer = createHandPointer();
-    const sL = steady<Letter>(3);
-    const sQ = steady<Quality>(3);
+    // a new chord only once the hand has settled on it, not on the way there
+    const sL = settle<Letter>();
+    const sQ = settle<Quality>();
+    const moveL = shapeMotion();
+    const moveR = shapeMotion();
     let tilt: Accidental = "natural";
     let raf = 0;
     let last = performance.now();
@@ -208,9 +211,11 @@ export function Synth({ video, songIndex, onBack }: Props) {
           if (t - slot.t < 380) return slot.v;
           return (slot.v = null);
         };
-        const l = keep(heldL, L ? sL(readLetter(L.pts)) : sL(null));
+        const vL = moveL(L?.pts ?? null, t);
+        const vR = moveR(R?.pts ?? null, t);
+        const l = keep(heldL, sL(L ? readLetter(L.pts) : null, t, vL));
         const rq = R ? readQuality(R.pts) : null;
-        const q = keep(heldQ, rq === undefined ? heldQ.v : sQ(rq));
+        const q = keep(heldQ, rq === undefined ? heldQ.v : sQ(rq, t, vR));
         if (R) tilt = readTilt(R.pts, tilt);
         const a = keep(heldA, R ? tilt : null);
         onHeart(heart(f.hands, t));

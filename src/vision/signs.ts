@@ -136,18 +136,77 @@ export function readTilt(h: Pt[], prev: Accidental): Accidental {
   return "natural";
 }
 
-/** Holds a reading until it has been the same for a few frames. */
-export function steady<T>(frames = 3) {
-  let shown: T | null = null;
-  let candidate: T | null = null;
-  let count = 0;
-  return (v: T | null): T | null => {
-    if (v === candidate) count++;
-    else {
-      candidate = v;
-      count = 1;
+// ---- Changing chords cleanly ------------------------------------------------
+// Going from one shape to another (C to G, say) the fingers pass through other
+// letters on the way. Those in-between shapes read as real letters for a frame
+// or three, which used to be enough to sound them. So: watch how fast the
+// fingers are moving relative to the palm, hold the current chord while they
+// are, and take a new reading only once the hand has settled on it.
+
+const TIPS = [4, 8, 12, 16, 20];
+
+/** Fingertips in the hand's own frame (wrist at 0, palm length 1), so moving or turning the whole hand doesn't count. */
+function shapeOf(h: Pt[]): Pt[] {
+  const palm = d(h[0], h[9]) || 1;
+  const up = norm(sub(h[9], h[0]));
+  const side = { x: -up.y, y: up.x };
+  return TIPS.map((i) => {
+    const v = sub(h[i], h[0]);
+    return { x: dot(v, side) / palm, y: dot(v, up) / palm };
+  });
+}
+
+/**
+ * How fast the hand is changing shape, in palm lengths per second (mean over
+ * the five fingertips). Measured across ~100 ms rather than frame to frame, so
+ * landmark jitter on a still hand stays well under the threshold.
+ */
+export function shapeMotion(windowMs = 100) {
+  let hist: { t: number; s: Pt[] }[] = [];
+  return (h: Pt[] | null, t: number): number => {
+    if (!h) {
+      hist = [];
+      return 0;
     }
-    if (count >= frames) shown = candidate;
+    const s = shapeOf(h);
+    hist.push({ t, s });
+    while (hist.length > 2 && t - hist[1].t >= windowMs) hist.shift();
+    const old = hist[0];
+    const dt = (t - old.t) / 1000;
+    if (dt <= 0) return 0;
+    const moved = s.reduce((sum, p, k) => sum + d(p, old.s[k]), 0) / s.length;
+    return moved / dt;
+  };
+}
+
+/** Above this the fingers are on their way somewhere: don't believe the reading. */
+export const MOVING = 1.6;
+
+/**
+ * Holds a reading until the hand has settled on it. A new
+ * reading has to hold for `ms` with the fingers still before it replaces the
+ * current one; the very first one (nothing sounding yet) needs only `firstMs`.
+ * While the fingers move the current reading holds, for up to `maxHoldMs` so a
+ * hand that never settles doesn't keep a chord going forever.
+ */
+export function settle<T>({ ms = 80, firstMs = 60, maxHoldMs = 700, moving = MOVING } = {}) {
+  let shown: T | null = null;
+  let cand: T | null = null;
+  let since = 0;
+  let movingSince: number | null = null;
+  return (v: T | null, t: number, speed: number): T | null => {
+    if (v !== cand) {
+      cand = v;
+      since = t;
+    }
+    if (speed > moving) {
+      movingSince ??= t;
+      if (t - movingSince < maxHoldMs) {
+        since = t; // the clock starts once the hand stops
+        return shown;
+      }
+    } else movingSince = null;
+    if (cand !== shown && t - since >= (shown === null ? firstMs : ms)) shown = cand;
     return shown;
   };
 }
